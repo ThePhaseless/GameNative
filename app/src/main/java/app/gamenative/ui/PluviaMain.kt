@@ -2773,6 +2773,8 @@ fun preLaunchApp(
 
         // create container if it does not already exist
         // TODO: combine somehow with container creation in HomeLibraryAppScreen
+        // waits for the start-up pass, so the two never save the same container at the same time
+        ContainerUtils.migrateDefaultMode(context)
         val containerManager = ContainerManager(context)
         val container = try {
             if (useTemporaryOverride) {
@@ -2804,11 +2806,25 @@ fun preLaunchApp(
         // Clear session metadata on every launch to ensure fresh values
         container.clearSessionMetadata()
 
+        // Write the current defaults and the newest "always use latest" versions into the container
+        // before the fixes below; a temporary override launches exactly what the intent asked for.
+        if (!useTemporaryOverride) {
+            try {
+                ContainerUtils.syncFollowedSettings(context, container) { label, p ->
+                    setLoadingMessage(context.getString(R.string.main_downloading_entry, label))
+                    setLoadingProgress(if (p < 0) -1f else p)
+                }
+            } catch (e: Exception) {
+                Timber.tag("preLaunchApp").w(e, "default/latest sync failed")
+            }
+        }
+
         // Apply game-specific fixes before anything reads the container config. Some fixes
         // change launch-mode flags (e.g. bionic Steam) that the download/dependency steps
         // below and MainViewModel.launchApp consume, so this must run first.
         try {
-            GameFixesRegistry.applyFor(context, appId, container)
+            // a category a fix writes to stops following the defaults, or the next launch sync would reset it
+            ContainerUtils.keepDirectWrites(container) { GameFixesRegistry.applyFor(context, appId, container) }
         } catch (e: Exception) {
             Timber.tag("GameFixes").w(e, "Game fixes failed in preLaunchApp")
         }

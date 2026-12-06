@@ -47,6 +47,9 @@ import app.gamenative.ui.component.settings.SettingsSwitch
 import app.gamenative.ui.theme.ThemedAlertDialog
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
+import app.gamenative.utils.LatestVersions
 import com.alorma.compose.settings.ui.SettingsGroup
 import com.alorma.compose.settings.ui.base.internal.LocalSettingsGroupEnabled
 import com.winlator.container.Container
@@ -67,6 +70,9 @@ fun GeneralTabContent(
 ) {
     val wineOnlyEnabled = !isHtml5
     val config = state.config.value
+    // only a game's dialog provides "Use defaults"; read here so the dialog body passes no extra argument
+    val default = LocalUseDefaults.current == null
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.GENERAL, default)
 
     // Microphone input is opt-in. The RECORD_AUDIO runtime permission is only requested when
     // the user turns the toggle on (never at screen entry), and only when it isn't already
@@ -175,7 +181,8 @@ fun GeneralTabContent(
         )
     }
 
-    SettingsGroup() {
+    DefaultModeBanner(state, ConfigCategory.GENERAL, default)
+    SettingsGroup(enabled = !locked) {
         run {
             val variantIndex = rememberSaveable {
                 mutableIntStateOf(
@@ -275,30 +282,39 @@ fun GeneralTabContent(
             )
             if (config.containerVariant.equals(Container.BIONIC, ignoreCase = true)) {
                 val wineIndex = state.bionicWineOptions.ids.indexOfFirst { it == config.wineVersion }.coerceAtLeast(0)
-                SettingsListDropdown(
-                    colors = settingsTileColors(),
-                    title = { Text(text = stringResource(R.string.wine_version)) },
-                    value = wineIndex,
-                    items = state.bionicWineOptions.labels,
-                    itemMuted = state.bionicWineOptions.muted,
-                    onItemSelected = { idx ->
-                        val selectedId = state.bionicWineOptions.ids.getOrNull(idx).orEmpty()
-                        val isManifestNotInstalled = state.bionicWineOptions.muted.getOrNull(idx) == true
-                        val manifestEntry = state.bionicWineManifestById[selectedId]
-                        if (isManifestNotInstalled && manifestEntry != null) {
-                            val expectedType = if (selectedId.startsWith("proton", true)) {
-                                ContentProfile.ContentType.CONTENT_TYPE_PROTON
-                            } else {
-                                ContentProfile.ContentType.CONTENT_TYPE_WINE
+                LatestVersionRows(
+                    state = state,
+                    key = LatestVersions.WINE,
+                    ids = state.bionicWineOptions.ids,
+                    installed = installedIds(state.bionicWineOptions.ids, state.bionicWineOptions.muted),
+                    current = config.wineVersion,
+                    apply = { state.config.value = state.config.value.copy(wineVersion = it) },
+                ) {
+                    SettingsListDropdown(
+                        colors = settingsTileColors(),
+                        title = { Text(text = stringResource(R.string.wine_version)) },
+                        value = wineIndex,
+                        items = state.bionicWineOptions.labels,
+                        itemMuted = state.bionicWineOptions.muted,
+                        onItemSelected = { idx ->
+                            val selectedId = state.bionicWineOptions.ids.getOrNull(idx).orEmpty()
+                            val isManifestNotInstalled = state.bionicWineOptions.muted.getOrNull(idx) == true
+                            val manifestEntry = state.bionicWineManifestById[selectedId]
+                            if (isManifestNotInstalled && manifestEntry != null) {
+                                val expectedType = if (selectedId.startsWith("proton", true)) {
+                                    ContentProfile.ContentType.CONTENT_TYPE_PROTON
+                                } else {
+                                    ContentProfile.ContentType.CONTENT_TYPE_WINE
+                                }
+                                state.launchManifestContentInstall(manifestEntry, expectedType) {
+                                    state.config.value = config.copy(wineVersion = selectedId)
+                                }
+                                return@SettingsListDropdown
                             }
-                            state.launchManifestContentInstall(manifestEntry, expectedType) {
-                                state.config.value = config.copy(wineVersion = selectedId)
-                            }
-                            return@SettingsListDropdown
-                        }
-                        state.config.value = config.copy(wineVersion = selectedId.ifEmpty { state.bionicWineOptions.labels[idx] })
-                    },
-                )
+                            state.config.value = config.copy(wineVersion = selectedId.ifEmpty { state.bionicWineOptions.labels[idx] })
+                        },
+                    )
+                }
 
             }
         }
@@ -329,7 +345,7 @@ fun GeneralTabContent(
             }
         }
         SettingsListDropdown(
-            enabled = true,
+            enabled = !locked,
             value = state.languageIndex.value,
             items = state.languages.map(displayNameForLanguage),
             fallbackDisplay = displayNameForLanguage("english"),
@@ -341,7 +357,7 @@ fun GeneralTabContent(
             colors = settingsTileColors(),
         )
         // greys out (doesn't hide) wine-only rows for html5, e.g. screenSize, which is inert for the WebView.
-        CompositionLocalProvider(LocalSettingsGroupEnabled provides wineOnlyEnabled) {
+        CompositionLocalProvider(LocalSettingsGroupEnabled provides (wineOnlyEnabled && !locked)) {
         SettingsListDropdown(
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.screen_size)) },
@@ -470,6 +486,7 @@ fun GeneralTabContent(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.disable_epic_overlay_title)) },
             subtitle = { Text(text = stringResource(R.string.disable_epic_overlay_subtitle)) },
+            enabled = wineOnlyEnabled, // game-specific: not part of default mode
             state = config.disableEpicOverlay,
             onCheckedChange = { state.config.value = config.copy(disableEpicOverlay = it) },
         )
@@ -497,6 +514,7 @@ fun GeneralTabContent(
             SettingsListDropdown(
                 colors = settingsTileColors(),
                 title = { Text(text = stringResource(R.string.steam_type)) },
+                enabled = wineOnlyEnabled, // game-specific
                 value = currentSteamTypeIndex,
                 items = steamTypeItems,
                 onItemSelected = {
@@ -517,6 +535,7 @@ fun GeneralTabContent(
                 colors = settingsTileColorsAlt(),
                 title = { Text(text = stringResource(R.string.anticheat_title)) },
                 subtitle = { Text(text = stringResource(R.string.anticheat_description)) },
+                enabled = wineOnlyEnabled, // game-specific
                 state = config.enableAnticheat,
                 onCheckedChange = {
                     state.config.value = if (it) {

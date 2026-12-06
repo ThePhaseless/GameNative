@@ -5,6 +5,8 @@ import app.gamenative.api.SupportSuggestion
 import app.gamenative.api.SuggestionConfigKeys
 import app.gamenative.utils.BestConfigService
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DefaultSettings
+import app.gamenative.utils.LatestVersions
 import app.gamenative.utils.ManifestInstaller
 import app.gamenative.utils.SessionReport
 import com.winlator.container.Container
@@ -188,6 +190,38 @@ object SupportSuggestionApplier {
         recordFile.writeText(record.toString())
     }
 
+    /**
+     * A restore puts back what applying dropped, from the state before the apply (null in a snapshot of
+     * an older version): the "always use latest" entries of [saved] for the pickers whose version it
+     * changes, the default mode of the [savedCategories] it changes, and the Auto DX wrapper marker
+     * ([savedAuto]) when it brings the wrapper back to the game's Auto pick. applyToContainer then keeps
+     * those categories only when their values equal the defaults again; Graphics and Emulation on another
+     * variant or arch than the [defaults] cannot be compared and stay custom.
+     */
+    internal fun withRestoredLatest(
+        live: ContainerData,
+        updated: ContainerData,
+        saved: String?,
+        savedCategories: String? = null,
+        savedAuto: Boolean? = null,
+        defaults: () -> ContainerData = ContainerUtils::getDefaultContainerData,
+    ): ContainerData {
+        val data = LatestVersions.parse(saved.orEmpty()).entries.fold(updated) { data, (key, family) ->
+            if (LatestVersions.version(updated, key) == LatestVersions.version(live, key)) data
+            else data.copy(latestVersions = LatestVersions.with(data.latestVersions, key, family))
+        }
+        // both sides through copy, as in keepDirectWrites: it rewrites config strings
+        val changed = DefaultSettings.parse(savedCategories.orEmpty()).filterTo(mutableSetOf()) { it.copy(updated, live) != it.copy(live, live) }
+        val back = DefaultSettings.judgeable(data, changed, defaults)
+        // applying another wrapper cleared the marker (DefaultSettings.normalized); without it Graphics cannot equal the defaults
+        val auto = savedAuto == true && updated.dxwrapper != live.dxwrapper &&
+            updated.dxwrapper == DefaultSettings.autoDxWrapper(updated)
+        return data.copy(
+            dxwrapperAuto = data.dxwrapperAuto || auto,
+            defaultCategories = DefaultSettings.format(DefaultSettings.parse(data.defaultCategories) + back),
+        )
+    }
+
     internal suspend fun applyEdits(
         context: Context,
         container: Container,
@@ -196,8 +230,17 @@ object SupportSuggestionApplier {
         onProgress: (Float, String) -> Unit,
         beforeSave: () -> Unit,
         source: String,
+        latestBefore: String? = null,
+        categoriesBefore: String? = null,
+        autoBefore: Boolean? = null,
     ): Result {
-        val updated = ContainerUtils.applyBestConfigMapToContainerData(live, updatesFor(live, edits))
+        val updated = withRestoredLatest(
+            live,
+            ContainerUtils.applyBestConfigMapToContainerData(live, updatesFor(live, edits)),
+            latestBefore,
+            categoriesBefore,
+            autoBefore,
+        )
         if (edits.any { it.key.substringBefore('.') in COMPONENT_KEYS }) {
             ensureComponents(context, updated, onProgress)?.let { return it }
         }
@@ -259,6 +302,9 @@ object SupportSuggestionApplier {
                                 put("conversationId", conversationId)
                                 put("createdAt", Instant.now().toString())
                                 put("entries", snapshot)
+                                put("latestVersions", live.latestVersions)
+                                put("defaultCategories", live.defaultCategories)
+                                put("dxwrapperAuto", live.dxwrapperAuto)
                             }.toString(),
                         )
                     }
@@ -287,7 +333,8 @@ object SupportSuggestionApplier {
             val container = ContainerUtils.getContainer(context, appId)
             val file = snapshotFile(container, messageId)
             if (!file.exists()) return@withContext Result.Failed("")
-            val entries = JSONObject(file.readText()).optJSONArray("entries") ?: JSONArray()
+            val saved = JSONObject(file.readText())
+            val entries = saved.optJSONArray("entries") ?: JSONArray()
             val edits = buildList {
                 for (i in 0 until entries.length()) {
                     val entry = entries.optJSONObject(i) ?: continue
@@ -308,6 +355,9 @@ object SupportSuggestionApplier {
                 onProgress = onProgress,
                 beforeSave = { writeAppliedExtra(container, messageId, conversationId, JSONArray(), restored = true) },
                 source = SOURCE_RESTORED,
+                latestBefore = if (saved.isNull("latestVersions")) null else saved.optString("latestVersions"),
+                categoriesBefore = if (saved.isNull("defaultCategories")) null else saved.optString("defaultCategories"),
+                autoBefore = if (saved.isNull("dxwrapperAuto")) null else saved.optBoolean("dxwrapperAuto"),
             )
             if (result == Result.Done) file.delete()
             result

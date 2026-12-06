@@ -4,7 +4,9 @@ import android.content.Context
 import app.gamenative.powercontrol.PowerCap
 import app.gamenative.ui.screen.support.SupportSuggestionApplier
 import app.gamenative.ui.screen.support.WineRegistryText
+import app.gamenative.utils.ConfigCategory
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DefaultSettings
 import com.winlator.container.Container
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -163,10 +165,15 @@ object OptimizeReverter {
                 onProgress = { _, _ -> },
                 beforeSave = {},
                 source = SOURCE,
+                latestBefore = if (record.isNull("latestVersions")) null else record.optString("latestVersions"),
+                categoriesBefore = if (record.isNull("defaultCategories")) null else record.optString("defaultCategories"),
+                autoBefore = if (record.isNull("dxwrapperAuto")) null else record.optBoolean("dxwrapperAuto"),
             )
             if (result != SupportSuggestionApplier.Result.Done) throw IllegalStateException("container restore failed: $result")
         }
         var direct = false
+        // the categories the apply took out of default mode for its direct writes (OptimizeApplier.applyContainer)
+        val rejoin = mutableSetOf<ConfigCategory>()
         entries.forEach { entry ->
             when (entry.optString("key")) {
                 "fpsLimit" -> {
@@ -176,14 +183,19 @@ object OptimizeReverter {
                 }
                 "screenSize" -> {
                     entry.optStringOrNull("value")?.let { container.screenSize = it }
+                    rejoin += ConfigCategory.GENERAL
                     direct = true
                 }
                 in OptimizeApplier.EXTRA_KEYS -> {
                     container.putExtra(entry.optString("key"), entry.optStringOrNull("value"))
+                    if (entry.optString("key") == OptimizeApplier.OUTPUT_RESOLUTION_KEY) rejoin += ConfigCategory.GRAPHICS
                     direct = true
                 }
             }
         }
+        // after the edits and the direct writes are both back; a record of an older version has no set
+        rejoin.retainAll(DefaultSettings.parse(record.optString("defaultCategories")))
+        if (rejoin.isNotEmpty()) ContainerUtils.rejoinDefaultMode(container, rejoin)
         if (direct) container.saveData()
     }
 }

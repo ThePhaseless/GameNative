@@ -18,6 +18,8 @@ import app.gamenative.ui.component.settings.SettingsListDropdown
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
 import com.alorma.compose.settings.ui.SettingsGroup
 import app.gamenative.ui.component.settings.SettingsSwitch
 import com.winlator.container.Container
@@ -33,10 +35,14 @@ fun ControllerTabContent(state: ContainerConfigState, default: Boolean) {
         mutableStateOf(PrefManager.showControllerDebugMenu)
     }
 
-    SettingsGroup() {
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.CONTROLLER, default)
+
+    DefaultModeBanner(state, ConfigCategory.CONTROLLER, default)
+    SettingsGroup(enabled = !locked) {
         if (!default) {
             SettingsSwitch(
                 colors = settingsTileColorsAlt(),
+                enabled = true, // game-specific: not part of default mode
                 title = { Text(text = stringResource(R.string.use_sdl_api)) },
                 state = config.sdlControllerAPI,
                 onCheckedChange = { state.config.value = config.copy(sdlControllerAPI = it) },
@@ -73,6 +79,7 @@ fun ControllerTabContent(state: ContainerConfigState, default: Boolean) {
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.show_controller_debug_menu)) },
             subtitle = { Text(text = stringResource(R.string.show_controller_debug_menu_subtitle)) },
+            enabled = true, // an app-wide pref, not a container setting
             state = showControllerDebugMenu,
             onCheckedChange = {
                 showControllerDebugMenu = it
@@ -89,6 +96,7 @@ fun ControllerTabContent(state: ContainerConfigState, default: Boolean) {
                     state.config.value = config.copy(vibrationIntensity = clamped)
                 },
                 valueRange = 0f..100f,
+                enabled = !locked,
                 colors = PluviaTheme.sliderColors(),
             )
             Text(text = "${state.vibrationIntensity.value}%")

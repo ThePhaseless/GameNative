@@ -432,6 +432,14 @@ object PrefManager {
             setPref(FEXCORE_VERSION, value)
         }
 
+    // "Always use latest" of the default config: picker key=family pairs (see LatestVersions)
+    private val LATEST_VERSIONS = stringPreferencesKey("latest_versions")
+    var latestVersions: String
+        get() = getPref(LATEST_VERSIONS, "")
+        set(value) {
+            setPref(LATEST_VERSIONS, value)
+        }
+
     private val FEXCORE_TSO_MODE = stringPreferencesKey("fexcore_tso_mode")
     var fexcoreTSOMode: String
         get() = getPref(FEXCORE_TSO_MODE, "Fast")
@@ -458,6 +466,16 @@ object PrefManager {
         get() = getPref(DXWRAPPER, Container.DEFAULT_DXWRAPPER)
         set(value) {
             setPref(DXWRAPPER, value)
+        }
+
+    // unset: a DXVK default already behaved like Auto (VKD3D for DX12 games, DXVK otherwise). Another default
+    // wrapper is the user's own choice and Auto stays off: new games keep it, where older versions still
+    // switched Steam DX12 games to VKD3D and DX8-and-older ones to WineD3D.
+    private val DXWRAPPER_AUTO = booleanPreferencesKey("dxwrapper_auto")
+    var dxWrapperAuto: Boolean
+        get() = getPref(DXWRAPPER_AUTO, dxWrapper == Container.DEFAULT_DXWRAPPER)
+        set(value) {
+            setPref(DXWRAPPER_AUTO, value)
         }
 
     private val DXWRAPPER_CONFIG = stringPreferencesKey("dxwrapperConfig")

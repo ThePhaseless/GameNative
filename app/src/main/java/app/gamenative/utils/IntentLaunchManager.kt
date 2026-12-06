@@ -372,6 +372,16 @@ object IntentLaunchManager {
             suspendPolicy = base.suspendPolicy,
             shaderBackend = if (override.shaderBackend != "glsl") override.shaderBackend else base.shaderBackend,
             useGLSL = if (override.useGLSL != "enabled") override.useGLSL else base.useGLSL,
+            // not part of the intent override schema; applyToContainer drops what the override no longer matches
+            defaultCategories = base.defaultCategories,
+            // a version the override names is pinned: that picker stops following "always use latest"
+            latestVersions = listOfNotNull(
+                LatestVersions.DXVK.takeIf { override.dxwrapperConfig.isNotEmpty() },
+                LatestVersions.BOX64.takeIf { override.box64Version.isNotEmpty() },
+                LatestVersions.DRIVER.takeIf { override.graphicsDriverVersion.isNotEmpty() },
+            ).fold(base.latestVersions) { latest, key -> LatestVersions.with(latest, key, null) },
+            dxwrapperAuto = base.dxwrapperAuto,
+            dxwrapperAutoPick = base.dxwrapperAutoPick,
         )
     }
 }

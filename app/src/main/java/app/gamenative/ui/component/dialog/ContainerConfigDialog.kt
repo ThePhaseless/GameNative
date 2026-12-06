@@ -56,6 +56,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -111,7 +112,9 @@ import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
 import app.gamenative.utils.CustomGameScanner
+import app.gamenative.utils.ConfigCategory
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DefaultSettings
 import app.gamenative.utils.ManifestComponentHelper
 import app.gamenative.utils.ManifestContentTypes
 import app.gamenative.utils.ManifestData
@@ -409,7 +412,10 @@ private fun Modifier.tabBumpers(selectedTab: MutableIntState): Modifier = onPrev
 // general, graphics, emulation, controller, wine, win components, environment, drives, advanced
 private const val CONFIG_TAB_COUNT = 9
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The container config dialog. A game's dialog ([default] false) saves its default-mode categories with the
+ * current defaults; "Use defaults" on a tab saves the dialog with that category reset (see [LocalUseDefaults]).
+ */
 @Composable
 fun ContainerConfigDialog(
     visible: Boolean = true,
@@ -420,6 +426,42 @@ fun ContainerConfigDialog(
     onSave: (ContainerData) -> Unit,
     // null (e.g. the default-config dialog) = wine only.
     html5: Html5DialogOptions? = null,
+) {
+    // the defaults are read only on a click, never during composition
+    // none for a game opened as html5: its save goes through html5.onSave (opt-in gate, save mirror on a
+    // runtime flip), which the plain onSave below skips. After a switch to wine is saved, the button is back.
+    val useDefaults: ((ConfigCategory, ContainerData) -> Unit)? =
+        if (default || initialConfig.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) null else { category, config ->
+            val defaults = ContainerUtils.getDefaultContainerData()
+            // like Save: the other default-mode categories are saved with the defaults too
+            onSave(DefaultSettings.withDefaults(DefaultSettings.useDefaults(config, category, defaults), defaults))
+        }
+    CompositionLocalProvider(LocalUseDefaults provides useDefaults) {
+        ContainerConfigDialogContent(
+            visible = visible,
+            default = default,
+            title = title,
+            initialConfig = initialConfig,
+            onDismissRequest = onDismissRequest,
+            onSave = if (default) onSave else { config ->
+                onSave(DefaultSettings.withDefaults(config, ContainerUtils.getDefaultContainerData()))
+            },
+            html5 = html5,
+        )
+    }
+}
+
+// the body stays in its own function, unchanged: it sits at the dex verifier's register limit (see below)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContainerConfigDialogContent(
+    visible: Boolean,
+    default: Boolean,
+    title: String,
+    initialConfig: ContainerData,
+    onDismissRequest: () -> Unit,
+    onSave: (ContainerData) -> Unit,
+    html5: Html5DialogOptions?,
 ) {
     if (visible) {
         val context = LocalContext.current
@@ -1500,13 +1542,13 @@ fun ContainerConfigDialog(
                                 )
                             }
                             if (selectedTab == 1) GraphicsTabContent(state, default, isHtml5Variant)
-                            if (selectedTab == 2) EmulationTabContent(state)
+                            if (selectedTab == 2) EmulationTabContent(state, default)
                             if (selectedTab == 3 && !isHtml5Variant) ControllerTabContent(state, default)
-                            if (selectedTab == 4) WineTabContent(state)
-                            if (selectedTab == 5) WinComponentsTabContent(state)
-                            if (selectedTab == 6) EnvironmentTabContent(state)
+                            if (selectedTab == 4) WineTabContent(state, default)
+                            if (selectedTab == 5) WinComponentsTabContent(state, default)
+                            if (selectedTab == 6) EnvironmentTabContent(state, default)
                             if (selectedTab == 7) DrivesTabContent(state)
-                            if (selectedTab == 8) AdvancedTabContent(state)
+                            if (selectedTab == 8) AdvancedTabContent(state, default)
                         }
                     }
                 }

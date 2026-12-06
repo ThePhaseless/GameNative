@@ -28,6 +28,9 @@ import app.gamenative.ui.component.settings.SettingsMultiListDropdown
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
+import app.gamenative.utils.LatestVersions
 import app.gamenative.utils.LsfgVkManager
 import com.alorma.compose.settings.ui.SettingsGroup
 import app.gamenative.ui.component.settings.SettingsSwitch
@@ -52,9 +55,11 @@ fun GraphicsTabContent(
     val isX11Display = Container.isX11Display(config.containerVariant, config.displayServer)
     val isBionic = config.containerVariant.equals(Container.BIONIC, ignoreCase = true)
     val vortek = !isBionic && isVortekLike(state)
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.GRAPHICS, default)
+    DefaultModeBanner(state, ConfigCategory.GRAPHICS, default)
     SettingsGroup() {
         CompositionLocalProvider(
-            LocalSettingsGroupEnabled provides !isHtml5,
+            LocalSettingsGroupEnabled provides (!isHtml5 && !locked),
         ) {
             GraphicsSection(stringResource(R.string.graphics_section_driver)) {
                 DriverRows(state, isBionic)
@@ -63,7 +68,7 @@ fun GraphicsTabContent(
                 DisplayRows(state, isBionic, isX11Display)
             }
             GraphicsSection(stringResource(R.string.graphics_section_translation)) {
-                DxWrapperRows(state)
+                DxWrapperRows(state, default)
             }
             if (isBionic) {
                 GraphicsSection(stringResource(R.string.graphics_section_upscaling)) {
@@ -72,6 +77,7 @@ fun GraphicsTabContent(
             }
             if (!default && isBionic) {
                 GraphicsSection(stringResource(R.string.graphics_section_frame_gen)) {
+                    // game-specific: its own SettingsGroup keeps it enabled in default mode
                     LsfgSection(state)
                 }
             }
@@ -137,30 +143,44 @@ private fun DriverRows(state: ContainerConfigState, isBionic: Boolean) {
                 state.config.value = config.copy(graphicsDriver = StringUtils.parseIdentifier(state.bionicGraphicsDrivers[idx]))
             },
         )
-        SettingsListDropdownSearchable(
-            colors = settingsTileColors(),
-            title = { Text(text = stringResource(R.string.graphics_driver_version)) },
-            value = state.wrapperVersionIndex.value.coerceIn(0, (state.wrapperOptions.labels.size - 1).coerceAtLeast(0)),
-            items = state.wrapperOptions.labels,
-            itemMuted = state.wrapperOptions.muted,
-            onItemSelected = { idx ->
-                val selectedId = state.wrapperOptions.ids.getOrNull(idx).orEmpty()
-                val isManifestNotInstalled = state.wrapperOptions.muted.getOrNull(idx) == true
-                val manifestEntry = state.wrapperManifestById[selectedId]
-                if (isManifestNotInstalled && manifestEntry != null) {
-                    state.launchManifestDriverInstall(manifestEntry) {
-                        val cfg = KeyValueSet(config.graphicsDriverConfig)
-                        cfg.put("version", state.wrapperOptions.labels[idx])
-                        state.config.value = config.copy(graphicsDriverConfig = cfg.toString())
-                    }
-                    return@SettingsListDropdownSearchable
-                }
-                state.wrapperVersionIndex.value = idx
-                val cfg = KeyValueSet(config.graphicsDriverConfig)
-                cfg.put("version", selectedId.ifEmpty { state.wrapperOptions.labels[idx] })
-                state.config.value = config.copy(graphicsDriverConfig = cfg.toString())
+        LatestVersionRows(
+            state = state,
+            key = LatestVersions.WRAPPER,
+            ids = state.wrapperOptions.ids,
+            installed = installedIds(state.wrapperOptions.ids, state.wrapperOptions.muted),
+            current = KeyValueSet(config.graphicsDriverConfig).get("version"),
+            apply = { id ->
+                state.wrapperVersionIndex.value = state.wrapperOptions.ids.indexOf(id).coerceAtLeast(0)
+                val cfg = KeyValueSet(state.config.value.graphicsDriverConfig)
+                cfg.put("version", id)
+                state.config.value = state.config.value.copy(graphicsDriverConfig = cfg.toString())
             },
-        )
+        ) {
+            SettingsListDropdownSearchable(
+                colors = settingsTileColors(),
+                title = { Text(text = stringResource(R.string.graphics_driver_version)) },
+                value = state.wrapperVersionIndex.value.coerceIn(0, (state.wrapperOptions.labels.size - 1).coerceAtLeast(0)),
+                items = state.wrapperOptions.labels,
+                itemMuted = state.wrapperOptions.muted,
+                onItemSelected = { idx ->
+                    val selectedId = state.wrapperOptions.ids.getOrNull(idx).orEmpty()
+                    val isManifestNotInstalled = state.wrapperOptions.muted.getOrNull(idx) == true
+                    val manifestEntry = state.wrapperManifestById[selectedId]
+                    if (isManifestNotInstalled && manifestEntry != null) {
+                        state.launchManifestDriverInstall(manifestEntry) {
+                            val cfg = KeyValueSet(config.graphicsDriverConfig)
+                            cfg.put("version", state.wrapperOptions.labels[idx])
+                            state.config.value = config.copy(graphicsDriverConfig = cfg.toString())
+                        }
+                        return@SettingsListDropdownSearchable
+                    }
+                    state.wrapperVersionIndex.value = idx
+                    val cfg = KeyValueSet(config.graphicsDriverConfig)
+                    cfg.put("version", selectedId.ifEmpty { state.wrapperOptions.labels[idx] })
+                    state.config.value = config.copy(graphicsDriverConfig = cfg.toString())
+                },
+            )
+        }
         // Wrapper-gamenative only: BCn transcoder (CPU/GPU) and texture quality (low/high).
         // Both are stored in graphicsDriverConfig and turned into WRAPPER_* env vars on boot.
         if (config.graphicsDriver.equals("wrapper-gamenative", ignoreCase = true)) {
@@ -210,17 +230,32 @@ private fun DriverRows(state: ContainerConfigState, isBionic: Boolean) {
                 )
             },
         )
-        SettingsListDropdown(
-            colors = settingsTileColors(),
-            title = { Text(text = stringResource(R.string.graphics_driver_version)) },
-            value = state.graphicsDriverVersionIndex.value,
-            items = state.getVersionsForDriver(),
-            onItemSelected = {
-                state.graphicsDriverVersionIndex.value = it
-                val selectedVersion = if (it == 0) "" else state.getVersionsForDriver()[it]
-                state.config.value = config.copy(graphicsDriverVersion = selectedVersion)
+        val driverVersions = state.getVersionsForDriver()
+        LatestVersionRows(
+            state = state,
+            key = LatestVersions.DRIVER,
+            ids = driverVersions,
+            installed = driverVersions.toSet(), // bundled
+            current = config.graphicsDriverVersion.ifEmpty { driverVersions.firstOrNull().orEmpty() },
+            apply = { id ->
+                // the first entry is stored as ""
+                val idx = driverVersions.indexOf(id).coerceAtLeast(0)
+                state.graphicsDriverVersionIndex.value = idx
+                state.config.value = state.config.value.copy(graphicsDriverVersion = if (idx == 0) "" else id)
             },
-        )
+        ) {
+            SettingsListDropdown(
+                colors = settingsTileColors(),
+                title = { Text(text = stringResource(R.string.graphics_driver_version)) },
+                value = state.graphicsDriverVersionIndex.value,
+                items = state.getVersionsForDriver(),
+                onItemSelected = {
+                    state.graphicsDriverVersionIndex.value = it
+                    val selectedVersion = if (it == 0) "" else state.getVersionsForDriver()[it]
+                    state.config.value = config.copy(graphicsDriverVersion = selectedVersion)
+                },
+            )
+        }
         if (isVortekLike(state)) {
             val vkVersions = listOf("1.0", "1.1", "1.2", "1.3")
             SettingsListDropdown(
@@ -352,16 +387,34 @@ private fun DisplayRows(state: ContainerConfigState, isBionic: Boolean, isX11Dis
 }
 
 @Composable
-private fun DxWrapperRows(state: ContainerConfigState) {
+private fun DxWrapperRows(state: ContainerConfigState, default: Boolean) {
     val config = state.config.value
+    // Auto is a display item only: dxWrappers and dxWrapperIndex stay concrete and hold the wrapper it resolves to
+    val autoWrapper = DefaultSettings.autoDxWrapper(config)
+    val autoLabel = if (default) {
+        stringResource(R.string.dx_wrapper_auto)
+    } else {
+        stringResource(
+            R.string.dx_wrapper_auto_with,
+            state.dxWrappers.firstOrNull { StringUtils.parseIdentifier(it) == autoWrapper } ?: autoWrapper,
+        )
+    }
     SettingsListDropdown(
         colors = settingsTileColors(),
         title = { Text(text = stringResource(R.string.dx_wrapper)) },
-        value = state.dxWrapperIndex.value,
-        items = state.dxWrappers,
-        onItemSelected = {
-            state.dxWrapperIndex.value = it
-            state.config.value = config.copy(dxwrapper = StringUtils.parseIdentifier(state.dxWrappers[it]))
+        subtitle = if (config.dxwrapperAuto) ({ Text(text = stringResource(R.string.dx_wrapper_auto_description)) }) else null,
+        value = if (config.dxwrapperAuto) 0 else state.dxWrapperIndex.value + 1,
+        items = listOf(autoLabel) + state.dxWrappers,
+        onItemSelected = { i ->
+            if (i == 0) {
+                state.dxWrapperIndex.value =
+                    state.dxWrappers.indexOfFirst { StringUtils.parseIdentifier(it) == autoWrapper }.coerceAtLeast(0)
+                state.config.value = config.copy(dxwrapperAuto = true, dxwrapper = autoWrapper)
+            } else {
+                state.dxWrapperIndex.value = i - 1
+                state.config.value =
+                    config.copy(dxwrapperAuto = false, dxwrapper = StringUtils.parseIdentifier(state.dxWrappers[i - 1]))
+            }
         },
     )
     // DXVK Version Dropdown (always visible - allows configuration even when VKD3D is selected)
@@ -370,49 +423,67 @@ private fun DxWrapperRows(state: ContainerConfigState) {
         val items = context.labels
         val itemIds = context.ids
         val itemMuted = context.muted
-        SettingsListDropdown(
-            colors = settingsTileColors(),
-            title = { Text(text = stringResource(R.string.dxvk_version)) },
-            value = state.dxvkVersionIndex.value.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
-            items = items,
-            itemMuted = itemMuted,
-            onItemSelected = {
-                state.dxvkVersionIndex.value = it
-                val selectedId = itemIds.getOrNull(it).orEmpty()
-                val isManifestNotInstalled = state.isBionicVariant && itemMuted?.getOrNull(it) == true
-                val manifestEntry = if (state.isBionicVariant) state.dxvkManifestById[selectedId] else null
-                if (isManifestNotInstalled && manifestEntry != null) {
-                    state.launchManifestContentInstall(
-                        manifestEntry,
-                        ContentProfile.ContentType.CONTENT_TYPE_DXVK,
-                    ) {
-                        val currentConfig = KeyValueSet(config.dxwrapperConfig)
-                        currentConfig.put("version", selectedId)
-                        if (selectedId.contains("async", ignoreCase = true)) currentConfig.put("async", "1")
-                        else currentConfig.put("async", "0")
-                        if (selectedId.contains("gplasync", ignoreCase = true)) currentConfig.put("asyncCache", "1")
-                        else currentConfig.put("asyncCache", "0")
-                        state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
-                    }
-                    return@SettingsListDropdown
-                }
-                val version = selectedId.ifEmpty { StringUtils.parseIdentifier(items.getOrNull(it).orEmpty()) }
-                val currentConfig = KeyValueSet(config.dxwrapperConfig)
-                currentConfig.put("version", version)
-                val envVarsSet = EnvVars(config.envVars)
-                if (version.contains("async", ignoreCase = true)) currentConfig.put("async", "1")
-                else currentConfig.put("async", "0")
-                if (version.contains("gplasync", ignoreCase = true)) currentConfig.put("asyncCache", "1")
-                else currentConfig.put("asyncCache", "0")
-                state.config.value =
-                    config.copy(dxwrapperConfig = currentConfig.toString(), envVars = envVarsSet.toString())
+        LatestVersionRows(
+            state = state,
+            key = LatestVersions.DXVK,
+            ids = itemIds,
+            installed = installedIds(itemIds, itemMuted),
+            current = KeyValueSet(config.dxwrapperConfig).get("version"),
+            apply = { id ->
+                // the index too: the dialog rewrites the version from it
+                state.dxvkVersionIndex.value = itemIds.indexOf(id).coerceAtLeast(0)
+                val cfg = KeyValueSet(state.config.value.dxwrapperConfig)
+                cfg.put("version", id)
+                cfg.put("async", if (id.contains("async", ignoreCase = true)) "1" else "0")
+                cfg.put("asyncCache", if (id.contains("gplasync", ignoreCase = true)) "1" else "0")
+                state.config.value = state.config.value.copy(dxwrapperConfig = cfg.toString())
             },
-        )
+        ) {
+            SettingsListDropdown(
+                colors = settingsTileColors(),
+                title = { Text(text = stringResource(R.string.dxvk_version)) },
+                value = state.dxvkVersionIndex.value.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
+                items = items,
+                itemMuted = itemMuted,
+                onItemSelected = {
+                    state.dxvkVersionIndex.value = it
+                    val selectedId = itemIds.getOrNull(it).orEmpty()
+                    val isManifestNotInstalled = state.isBionicVariant && itemMuted?.getOrNull(it) == true
+                    val manifestEntry = if (state.isBionicVariant) state.dxvkManifestById[selectedId] else null
+                    if (isManifestNotInstalled && manifestEntry != null) {
+                        state.launchManifestContentInstall(
+                            manifestEntry,
+                            ContentProfile.ContentType.CONTENT_TYPE_DXVK,
+                        ) {
+                            val currentConfig = KeyValueSet(config.dxwrapperConfig)
+                            currentConfig.put("version", selectedId)
+                            if (selectedId.contains("async", ignoreCase = true)) currentConfig.put("async", "1")
+                            else currentConfig.put("async", "0")
+                            if (selectedId.contains("gplasync", ignoreCase = true)) currentConfig.put("asyncCache", "1")
+                            else currentConfig.put("asyncCache", "0")
+                            state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
+                        }
+                        return@SettingsListDropdown
+                    }
+                    val version = selectedId.ifEmpty { StringUtils.parseIdentifier(items.getOrNull(it).orEmpty()) }
+                    val currentConfig = KeyValueSet(config.dxwrapperConfig)
+                    currentConfig.put("version", version)
+                    val envVarsSet = EnvVars(config.envVars)
+                    if (version.contains("async", ignoreCase = true)) currentConfig.put("async", "1")
+                    else currentConfig.put("async", "0")
+                    if (version.contains("gplasync", ignoreCase = true)) currentConfig.put("asyncCache", "1")
+                    else currentConfig.put("asyncCache", "0")
+                    state.config.value =
+                        config.copy(dxwrapperConfig = currentConfig.toString(), envVars = envVarsSet.toString())
+                },
+            )
+        }
     }
     // VKD3D Version UI (visible only when VKD3D selected)
     run {
         val isVKD3D = StringUtils.parseIdentifier(state.dxWrappers.getOrNull(state.dxWrapperIndex.value).orEmpty()) == "vkd3d"
-        if (isVKD3D) {
+        // the defaults dialog shows them under Auto too: DX12 games use these values
+        if (isVKD3D || (default && config.dxwrapperAuto)) {
             val label = "VKD3D Version"
             val availableVersions = if (state.isBionicVariant) state.vkd3dOptions.labels else state.vkd3dVersionsBase
             val availableIds = if (state.isBionicVariant) state.vkd3dOptions.ids else state.vkd3dVersionsBase
@@ -421,32 +492,45 @@ private fun DxWrapperRows(state: ContainerConfigState) {
                 KeyValueSet(config.dxwrapperConfig).get("vkd3dVersion").ifEmpty { state.vkd3dForcedVersion() }
             val selectedIndex = availableIds.indexOf(selectedVersion).coerceAtLeast(0)
 
-            SettingsListDropdown(
-                colors = settingsTileColors(),
-                title = { Text(text = label) },
-                value = selectedIndex,
-                items = availableVersions,
-                itemMuted = availableMuted,
-                onItemSelected = { idx ->
-                    val selectedId = availableIds.getOrNull(idx).orEmpty()
-                    val isManifestNotInstalled = state.isBionicVariant && availableMuted?.getOrNull(idx) == true
-                    val manifestEntry = if (state.isBionicVariant) state.vkd3dManifestById[selectedId] else null
-                    if (isManifestNotInstalled && manifestEntry != null) {
-                        state.launchManifestContentInstall(
-                            manifestEntry,
-                            ContentProfile.ContentType.CONTENT_TYPE_VKD3D,
-                        ) {
-                            val currentConfig = KeyValueSet(config.dxwrapperConfig)
-                            currentConfig.put("vkd3dVersion", selectedId)
-                            state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
-                        }
-                        return@SettingsListDropdown
-                    }
-                    val currentConfig = KeyValueSet(config.dxwrapperConfig)
-                    currentConfig.put("vkd3dVersion", selectedId.ifEmpty { availableVersions.getOrNull(idx).orEmpty() })
-                    state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
+            LatestVersionRows(
+                state = state,
+                key = LatestVersions.VKD3D,
+                ids = availableIds,
+                installed = installedIds(availableIds, availableMuted),
+                current = selectedVersion,
+                apply = { id ->
+                    val cfg = KeyValueSet(state.config.value.dxwrapperConfig)
+                    cfg.put("vkd3dVersion", id)
+                    state.config.value = state.config.value.copy(dxwrapperConfig = cfg.toString())
                 },
-            )
+            ) {
+                SettingsListDropdown(
+                    colors = settingsTileColors(),
+                    title = { Text(text = label) },
+                    value = selectedIndex,
+                    items = availableVersions,
+                    itemMuted = availableMuted,
+                    onItemSelected = { idx ->
+                        val selectedId = availableIds.getOrNull(idx).orEmpty()
+                        val isManifestNotInstalled = state.isBionicVariant && availableMuted?.getOrNull(idx) == true
+                        val manifestEntry = if (state.isBionicVariant) state.vkd3dManifestById[selectedId] else null
+                        if (isManifestNotInstalled && manifestEntry != null) {
+                            state.launchManifestContentInstall(
+                                manifestEntry,
+                                ContentProfile.ContentType.CONTENT_TYPE_VKD3D,
+                            ) {
+                                val currentConfig = KeyValueSet(config.dxwrapperConfig)
+                                currentConfig.put("vkd3dVersion", selectedId)
+                                state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
+                            }
+                            return@SettingsListDropdown
+                        }
+                        val currentConfig = KeyValueSet(config.dxwrapperConfig)
+                        currentConfig.put("vkd3dVersion", selectedId.ifEmpty { availableVersions.getOrNull(idx).orEmpty() })
+                        state.config.value = config.copy(dxwrapperConfig = currentConfig.toString())
+                    },
+                )
+            }
 
             val featureLevels = listOf("12_2", "12_1", "12_0", "11_1", "11_0")
             val cfg = KeyValueSet(config.dxwrapperConfig)
@@ -497,7 +581,7 @@ private fun NeuralscaleRows(state: ContainerConfigState) {
     val nsResolutionOk = NeuralscaleSettings.resolutionOk(config.screenSize)
     SettingsListDropdown(
         colors = settingsTileColors(),
-        enabled = !nsBlocked,
+        enabled = !nsBlocked && LocalSettingsGroupEnabled.current,
         title = { Text(text = stringResource(R.string.neuralscale_upscaler)) },
         subtitle = {
             if (nsBlocked) {
@@ -561,6 +645,7 @@ private fun NeuralscaleRows(state: ContainerConfigState) {
                     state.config.value = config.copy(neuralscaleSharpness = clamped)
                 },
                 valueRange = 0f..100f,
+                enabled = LocalSettingsGroupEnabled.current,
                 colors = PluviaTheme.sliderColors(),
             )
             Text(text = "${config.neuralscaleSharpness}%")
@@ -743,6 +828,7 @@ private fun AdvancedRows(state: ContainerConfigState, isBionic: Boolean, vortek:
                         state.config.value = config.copy(sharpnessLevel = clamped)
                     },
                     valueRange = 0f..100f,
+                    enabled = LocalSettingsGroupEnabled.current,
                     colors = PluviaTheme.sliderColors(),
                 )
                 Text(text = "${state.sharpnessLevel.value}%")
@@ -757,6 +843,7 @@ private fun AdvancedRows(state: ContainerConfigState, isBionic: Boolean, vortek:
                         state.config.value = config.copy(sharpnessDenoise = clamped)
                     },
                     valueRange = 0f..100f,
+                    enabled = LocalSettingsGroupEnabled.current,
                     colors = PluviaTheme.sliderColors(),
                 )
                 Text(text = "${state.sharpnessDenoise.value}%")
@@ -780,9 +867,11 @@ private fun AdvancedRows(state: ContainerConfigState, isBionic: Boolean, vortek:
         )
     }
     if (isBionic && app.gamenative.BuildConfig.XR_BUILD && !default) {
+        // the XR rows are game-specific: they stay editable in default mode (bionic, so never html5)
         val xrRates = listOf(72, 90, 120)
         SettingsListDropdown(
             colors = settingsTileColors(),
+            enabled = true,
             title = { Text(text = stringResource(R.string.xr_refresh_rate)) },
             value = xrRates.indexOf(config.xrRefreshRate).coerceAtLeast(0),
             items = xrRates.map { "$it Hz" },
@@ -808,6 +897,7 @@ private fun AdvancedRows(state: ContainerConfigState, isBionic: Boolean, vortek:
                 colors = settingsTileColorsAlt(),
                 title = { Text(text = stringResource(R.string.xr_open_composite_toggle)) },
                 subtitle = { Text(text = stringResource(R.string.xr_open_composite_toggle_desc)) },
+                enabled = true,
                 state = config.openCompositeEnabled,
                 onCheckedChange = { checked ->
                     state.config.value = config.copy(openCompositeEnabled = checked)

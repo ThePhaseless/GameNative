@@ -137,6 +137,14 @@ data class ContainerData(
     val lsfgEnabled: Boolean = false,
     val windowsVrEnabled: Boolean = false,
     val openCompositeEnabled: Boolean = false,
+    /** Categories that follow the global defaults: ConfigCategory keys joined by ","; "" = all custom. */
+    val defaultCategories: String = "",
+    /** "Always use latest": picker key=family pairs joined by "," (see LatestVersions); a missing key = off. */
+    val latestVersions: String = "",
+    /** The DX wrapper selection is Auto; [dxwrapper] still holds the concrete wrapper Auto resolves to. */
+    val dxwrapperAuto: Boolean = false,
+    /** The wrapper Auto gives this game ("" = unknown, DXVK). Game-specific, never copied from the defaults. */
+    val dxwrapperAutoPick: String = "",
 ) {
     companion object {
         val Saver = mapSaver(
@@ -232,6 +240,10 @@ data class ContainerData(
                     "lsfgEnabled" to state.lsfgEnabled,
                     "windowsVrEnabled" to state.windowsVrEnabled,
                     "openCompositeEnabled" to state.openCompositeEnabled,
+                    "defaultCategories" to state.defaultCategories,
+                    "latestVersions" to state.latestVersions,
+                    "dxwrapperAuto" to state.dxwrapperAuto,
+                    "dxwrapperAutoPick" to state.dxwrapperAutoPick,
                 )
             },
             restore = { savedMap ->
@@ -333,6 +345,10 @@ data class ContainerData(
                     lsfgEnabled = (savedMap["lsfgEnabled"] as? Boolean) ?: false,
                     windowsVrEnabled = (savedMap["windowsVrEnabled"] as? Boolean) ?: false,
                     openCompositeEnabled = (savedMap["openCompositeEnabled"] as? Boolean) ?: false,
+                    defaultCategories = (savedMap["defaultCategories"] as? String) ?: "",
+                    latestVersions = (savedMap["latestVersions"] as? String) ?: "",
+                    dxwrapperAuto = (savedMap["dxwrapperAuto"] as? Boolean) ?: false,
+                    dxwrapperAutoPick = (savedMap["dxwrapperAutoPick"] as? String) ?: "",
                 )
             },
         )

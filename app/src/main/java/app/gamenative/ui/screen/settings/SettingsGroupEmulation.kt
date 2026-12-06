@@ -29,6 +29,7 @@ import app.gamenative.ui.component.settings.SettingsSwitch
 fun SettingsGroupEmulation() {
     SettingsGroup(
     ) {
+        val context = LocalContext.current
         var showConfigDialog by rememberSaveable { mutableStateOf(false) }
         var showOrientationDialog by rememberSaveable { mutableStateOf(false) }
         var showBox64PresetsDialog by rememberSaveable { mutableStateOf(false) }
@@ -46,7 +47,7 @@ fun SettingsGroupEmulation() {
             onDismissRequest = { showConfigDialog = false },
             onSave = {
                 showConfigDialog = false
-                ContainerUtils.setDefaultContainerData(it)
+                ContainerUtils.setDefaultContainerData(context, it)
             },
         )
 
