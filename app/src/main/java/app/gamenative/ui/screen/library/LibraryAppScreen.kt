@@ -203,6 +203,9 @@ import app.gamenative.ui.theme.ThemedAlertDialog
 import app.gamenative.utils.FormatUtils
 import app.gamenative.utils.HltbService
 import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.ui.theme.StatusAvailable
+import app.gamenative.ui.theme.StatusDownloading
+import app.gamenative.ui.theme.StatusInstalled
 import app.gamenative.ui.theme.slidingFill
 import app.gamenative.ui.theme.ThemedSubtitleText
 import app.gamenative.ui.theme.ThemedTitleText
@@ -290,10 +293,13 @@ private fun PrimaryActionButton(
         label = "downloadProgress",
     )
 
+    // The label on this fill is white. A light page takes the theme's status colors, darkened to read on it; any other
+    // page keeps the fixed ones, because a lighter dark page gets them lightened and the label would fade.
+    val light = PluviaTheme.isLight
     val buttonColor = when {
-        isDownloading -> PluviaTheme.colors.statusDownloading
-        isInstalled -> PluviaTheme.colors.statusInstalled
-        else -> PluviaTheme.colors.statusAvailable
+        isDownloading -> if (light) PluviaTheme.colors.statusDownloading else StatusDownloading
+        isInstalled -> if (light) PluviaTheme.colors.statusInstalled else StatusInstalled
+        else -> if (light) PluviaTheme.colors.statusAvailable else StatusAvailable
     }
     val gradient = PluviaTheme.accentGradientBrush.takeIf { !isDownloading }
     val labelColor = if (gradient != null) MaterialTheme.colorScheme.onPrimary else Color.White
@@ -874,8 +880,8 @@ private fun StoreReviewCard(
 ) {
     val percentage = details.reviewPercentage ?: return
     val scoreColor = when {
-        percentage >= 70 -> Color(0xFF4CAF50)
-        percentage >= 40 -> Color(0xFFB9A074)
+        percentage >= 70 -> PluviaTheme.colors.statusInstalled
+        percentage >= 40 -> if (PluviaTheme.isThemed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFB9A074)
         else -> MaterialTheme.colorScheme.error
     }
     val summary = details.reviewSummary ?: stringResource(
@@ -1697,7 +1703,8 @@ internal fun AppScreenContent(
                             Text(
                                 text = stringResource(R.string.change_preferred_copy),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                // on the hero's dark action bar, where a light page's dark accent does not read
+                                color = if (PluviaTheme.isLight) Color.White else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable(
                                     role = Role.Button,
                                     onClick = displayInfo.onChangePreferredCopy,

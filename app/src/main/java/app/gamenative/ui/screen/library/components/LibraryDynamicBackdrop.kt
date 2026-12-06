@@ -60,7 +60,8 @@ internal fun LibraryDynamicBackdrop(
     fullResolution: Boolean = false,
 ) {
     val context = LocalContext.current
-    val scrimColor = MaterialTheme.colorScheme.scrim
+    // the texts over this backdrop follow the theme, so a light page veils the art with its own color
+    val scrimColor = if (PluviaTheme.isLight) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.scrim
     val themeHero = PluviaTheme.hero
     val hero = if (defaultHero == null) themeHero else themeHero?.let { defaultHero.overlay(it) } ?: defaultHero
     val desaturate = if (hero == null) {

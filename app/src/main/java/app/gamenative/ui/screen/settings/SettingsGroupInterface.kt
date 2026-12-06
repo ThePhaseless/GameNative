@@ -1,6 +1,7 @@
 package app.gamenative.ui.screen.settings
 
 import android.content.res.Configuration
+import android.os.Build
 import android.os.storage.StorageManager
 import app.gamenative.ui.component.ThemedSlider
 import java.io.File
@@ -554,6 +555,17 @@ fun SettingsGroupInterface(
             subtitle = { Text(text = LocaleHelper.getLanguageDisplayName(PrefManager.appLanguage)) },
             onClick = { openLanguageDialog = true },
         )
+
+        // Material You: the phone's wallpaper colors (Android 12+ only)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SettingsSwitch(
+                colors = settingsTileColorsAlt(),
+                title = { Text(text = stringResource(R.string.settings_interface_material_you_title)) },
+                subtitle = { Text(text = stringResource(R.string.settings_interface_material_you_subtitle)) },
+                state = PrefManager.useMaterialYou,
+                onCheckedChange = { PrefManager.useMaterialYou = it },
+            )
+        }
 
         // Unified visual icon picker (affects app and notification icons)
         var selectedVariant by rememberSaveable { mutableStateOf(if (PrefManager.useAltLauncherIcon || PrefManager.useAltNotificationIcon) 1 else 0) }

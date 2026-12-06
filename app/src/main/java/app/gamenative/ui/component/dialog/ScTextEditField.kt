@@ -205,6 +205,7 @@ private val KeyShape = RoundedCornerShape(6.dp)
  *  opaque cap, so without it only the thin ring showed against the light keys. [glyph] = shortcut button badge. */
 @Composable
 private fun KeyCap(label: String, modifier: Modifier = Modifier, selected: Boolean = false, glyph: Int? = null, onClick: () -> Unit) {
+    val labelColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     Box(
         modifier = modifier
             .height(46.dp)
@@ -216,10 +217,11 @@ private fun KeyCap(label: String, modifier: Modifier = Modifier, selected: Boole
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (glyph != null) { ScButtonGlyph(glyph, size = 20.dp); Spacer(Modifier.width(6.dp)) }
+            // the key is its own backing, so the glyph follows the key's label, not the dialog's text
+            if (glyph != null) { ScButtonGlyph(glyph, size = 20.dp, beside = labelColor); Spacer(Modifier.width(6.dp)) }
             Text(
                 label,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                color = labelColor,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium,
             )

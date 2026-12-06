@@ -240,6 +240,8 @@ fun BootingSplash(
         )
 
         val useHeroBackdrop = heroImageUrl.isNotEmpty() && !heroImageFailed
+        // ad cards keep their white text and dark scrim; without one, a light page veils the art with its own color
+        val heroVeil = if (PluviaTheme.isLight && activeAd == null) MaterialTheme.colorScheme.background else scrimColor
 
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -348,13 +350,16 @@ fun BootingSplash(
                         .background(
                             brush = Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to scrimColor.copy(alpha = 0.48f),
-                                    0.4f to scrimColor.copy(alpha = 0.48f),
-                                    1.0f to scrimColor.copy(alpha = 0.62f),
+                                    0.0f to heroVeil.copy(alpha = 0.48f),
+                                    0.4f to heroVeil.copy(alpha = 0.48f),
+                                    1.0f to heroVeil.copy(alpha = 0.62f),
                                 ),
                             ),
                         ),
                 )
+            } else if (activeAd != null && PluviaTheme.isLight) {
+                // an ad card without art keeps its white text: dim the light page under it
+                Box(modifier = Modifier.fillMaxSize().background(scrimColor.copy(alpha = 0.62f)))
             }
 
             // Main content
@@ -412,7 +417,7 @@ fun BootingSplash(
                                 blurRadius = 20f,
                             ),
                             brush = Brush.horizontalGradient(
-                                colors = BrandGradient,
+                                colors = PluviaTheme.colors.brandGradient,
                             ),
                         ),
                     )
@@ -437,7 +442,7 @@ fun BootingSplash(
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 1.sp,
                         shadow = Shadow(
-                            color = scrimColor.copy(alpha = if (useHeroBackdrop) 0.9f else 0f),
+                            color = heroVeil.copy(alpha = if (useHeroBackdrop) 0.9f else 0f),
                             offset = Offset(0f, 1f),
                             blurRadius = 6f,
                         ),
@@ -445,7 +450,7 @@ fun BootingSplash(
                     color = if (useHeroBackdrop) {
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
                     } else {
-                        Color.White.copy(alpha = 0.7f)
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     },
                     textAlign = TextAlign.Center,
                 )
@@ -473,7 +478,7 @@ fun BootingSplash(
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     lineHeight = 20.sp,
                                     shadow = Shadow(
-                                        color = scrimColor.copy(alpha = if (useHeroBackdrop) 0.9f else 0f),
+                                        color = heroVeil.copy(alpha = if (useHeroBackdrop) 0.9f else 0f),
                                         offset = Offset(0f, 1f),
                                         blurRadius = 6f,
                                     ),
@@ -789,6 +794,8 @@ private fun BootAdContent(
                 modifier = Modifier
                     .fillMaxWidth(0.7f)
                     .height(4.dp),
+                // drawn over ad media and a dark scrim, where the bright brand gradient reads
+                gradient = BrandGradient,
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1176,6 +1183,7 @@ private fun ProgressBar(
     progress: Float,
     shimmerPosition: Float,
     modifier: Modifier = Modifier,
+    gradient: List<Color> = PluviaTheme.colors.brandGradient,
 ) {
     val isIndeterminate = progress < 0f
     val actualProgress = if (isIndeterminate) 1f else progress.coerceIn(0f, 1f)
@@ -1193,7 +1201,7 @@ private fun ProgressBar(
                 .clip(RoundedCornerShape(2.dp))
                 .background(
                     Brush.horizontalGradient(
-                        colors = BrandGradient,
+                        colors = gradient,
                     ),
                 ),
         )

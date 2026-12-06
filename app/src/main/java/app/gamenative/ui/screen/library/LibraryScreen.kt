@@ -97,6 +97,7 @@ import app.gamenative.data.FavoritesManager
 import app.gamenative.data.GameSource
 import app.gamenative.data.LibraryItem
 import app.gamenative.events.AndroidEvent
+import app.gamenative.theme.ThemeManager
 import app.gamenative.ui.component.GamepadAction
 import app.gamenative.ui.component.GamepadActionBar
 import app.gamenative.ui.component.GamepadButton
@@ -370,7 +371,8 @@ private fun LibraryScreenContent(
     // While a theme is on, a layout picked by hand wins over the theme's and is kept apart from the no-theme
     // preference; it is forgotten once no theme applies anything.
     val themeSpec = PluviaTheme.spec
-    val themed = !themeSpec.isEmpty
+    // only an enabled theme counts: Material You colors alone leave the spec non-empty, and the themed layout is not theirs
+    val themed = !ThemeManager.activeSpec.collectAsStateWithLifecycle().value.isEmpty
     var themedPaneType by remember(themed) {
         mutableStateOf(if (themed) PrefManager.themedLibraryLayout else PaneType.UNDECIDED)
     }

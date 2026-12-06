@@ -1258,7 +1258,9 @@ private fun ShelfLabel(
     val center = PluviaTheme.centerTitles
     val textColor = MaterialTheme.colorScheme.onBackground
     val titleColor = PluviaTheme.headingColor(textColor)
-    val shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 2f), blurRadius = 8f)
+    // a light page veils the backdrop with its own color (LibraryDynamicBackdrop), and the dark texts get that as their shadow
+    val shadowColor = if (PluviaTheme.isLight) MaterialTheme.colorScheme.background else Color.Black
+    val shadow = Shadow(color = shadowColor.copy(alpha = 0.6f), offset = Offset(0f, 2f), blurRadius = 8f)
     val title = when {
         item == null -> ""
         item.isRecTeaser -> stringResource(R.string.rec_teaser_title)

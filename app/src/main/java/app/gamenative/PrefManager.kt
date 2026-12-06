@@ -1417,6 +1417,17 @@ object PrefManager {
             setPref(APP_THEME_PALETTE, value.ordinal)
         }
 
+    private val MATERIAL_YOU = booleanPreferencesKey("material_you")
+    private val materialYouState by lazy { mutableStateOf(getPref(MATERIAL_YOU, false)) }
+
+    /** Compose state, so every open screen recolors the moment the setting changes. */
+    var useMaterialYou: Boolean
+        get() = materialYouState.value
+        set(value) {
+            materialYouState.value = value
+            setPref(MATERIAL_YOU, value)
+        }
+
     private val START_SCREEN = intPreferencesKey("start screen")
     var startScreen: HomeDestination
         get() {

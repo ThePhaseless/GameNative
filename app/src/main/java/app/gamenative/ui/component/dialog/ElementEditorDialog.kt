@@ -1207,7 +1207,8 @@ private fun SizeAdjusterOverlay(
                 .align(if (isElementInTopPortion) Alignment.BottomCenter else Alignment.TopCenter)
                 .padding(16.dp),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+            // drawn straight over the game: a light theme's dark texts need the opaque surface, a dark one stays see-through
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (PluviaTheme.isLight) 1f else 0.7f),
             tonalElevation = 4.dp
         ) {
             Column(

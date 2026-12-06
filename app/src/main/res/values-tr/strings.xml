@@ -1519,6 +1519,8 @@
     <string name="settings_interface_show_gamepad_hints_title">Kontrolcü ipuçlarını göster</string>
     <string name="settings_interface_show_gamepad_hints_subtitle">Ekranın altında kontrolcü düğme ipuçları çubuğunu gösterir</string>
     <string name="settings_interface_icon_style">Simge biçemi</string>
+    <string name="settings_interface_material_you_title">Material You renkleri</string>
+    <string name="settings_interface_material_you_subtitle">Duvar kâğıdınızın renklerini kullanır. Etkin temalar yine de bunların üzerine uygulanır.</string>
     <string name="settings_interface_custom_games">Özel oyunlar</string>
     <string name="settings_interface_custom_game_import_as_steam">Özel oyunları Steam oyunu olarak içe aktar</string>
     <string name="settings_interface_wifi_only_title">Yalnızca Wi-Fi/LAN üzerinden indir</string>
