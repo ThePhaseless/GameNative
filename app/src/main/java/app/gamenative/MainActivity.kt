@@ -267,6 +267,8 @@ class MainActivity : ComponentActivity() {
         controllerInputManager?.registerInputDeviceListener(controllerDeviceListener, null)
 
         ContainerUtils.setContainerDefaults(applicationContext)
+        // after the defaults are final: containers of older versions get their default-mode flags
+        lifecycleScope.launch(Dispatchers.IO) { ContainerUtils.migrateDefaultMode(applicationContext) }
 
         handleLaunchIntent(intent)
 

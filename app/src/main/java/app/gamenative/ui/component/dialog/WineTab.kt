@@ -8,15 +8,19 @@ import app.gamenative.ui.component.settings.SettingsListDropdown
 import app.gamenative.ui.component.settings.SettingsListDropdownSearchable
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
 import com.alorma.compose.settings.ui.SettingsGroup
 import app.gamenative.ui.component.settings.SettingsSwitch
 import com.winlator.core.StringUtils
 
 @Composable
-fun WineTabContent(state: ContainerConfigState) {
+fun WineTabContent(state: ContainerConfigState, default: Boolean) {
     val config = state.config.value
     val gpuCardsValues = state.gpuCards.values.toList()
-    SettingsGroup() {
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.WINE, default)
+    DefaultModeBanner(state, ConfigCategory.WINE, default)
+    SettingsGroup(enabled = !locked) {
         SettingsListDropdownSearchable(
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.renderer)) },

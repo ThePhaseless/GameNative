@@ -11,7 +11,9 @@ import app.gamenative.powercontrol.PowerManager
 import app.gamenative.ui.component.parsePositiveFpsLimit
 import app.gamenative.ui.screen.support.SupportSuggestionApplier
 import app.gamenative.ui.screen.support.WineRegistryText
+import app.gamenative.utils.ConfigCategory
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DefaultSettings
 import com.winlator.container.Container
 import com.winlator.container.ContainerData
 import com.winlator.core.KeyValueSet
@@ -665,7 +667,9 @@ object OptimizeApplier {
 
     internal fun liveValue(container: Container, live: ContainerData, key: String): String? =
         when (key) {
-            "screenSize" -> container.screenSize
+            // the followed values: the stored field of a category in default mode can be older than the defaults
+            "screenSize" -> live.screenSize
+            OUTPUT_RESOLUTION_KEY -> live.gamescopeOutputResolution
             in EXTRA_KEYS -> container.getExtra(key, "").takeIf { it.isNotEmpty() }
             else -> configValue(live, key)
         }
@@ -757,6 +761,10 @@ object OptimizeApplier {
             put("type", Lever.TYPE_CONTAINER)
             put("index", index)
             put("before", before)
+            // what the revert puts back: the edits drop them for the settings they change
+            put("latestVersions", live.latestVersions)
+            put("defaultCategories", live.defaultCategories)
+            put("dxwrapperAuto", live.dxwrapperAuto)
         }
         try {
             if (edits.isNotEmpty()) {
@@ -771,12 +779,25 @@ object OptimizeApplier {
                 )
                 if (result != SupportSuggestionApplier.Result.Done) throw LeverFailure("container edit failed: $result")
             }
+            // direct keys only: a category they take out of default mode has the defaults' values on read alone,
+            // and its stored fields are refreshed only at launch; store what the game follows before it goes custom
+            val followed = DefaultSettings.parse(live.defaultCategories)
+            val leaves = set.any { (key, _) ->
+                key == "screenSize" && ConfigCategory.GENERAL in followed ||
+                    key == OUTPUT_RESOLUTION_KEY && ConfigCategory.GRAPHICS in followed
+            }
+            if (edits.isEmpty() && leaves) ContainerUtils.applyToContainer(context, container, live, saveToDisk = false)
             var direct = false
             set.forEach { (key, value) ->
                 when (key) {
                     "fpsLimit" -> { applyFps(container, value); direct = true }
                     "screenSize" -> { container.screenSize = value; direct = true }
                     in EXTRA_KEYS -> { container.putExtra(key, value); direct = true }
+                }
+                // written past applyToContainer: the category now has its own value, or the next read and launch would undo it
+                when (key) {
+                    "screenSize" -> ContainerUtils.leaveDefaultMode(container, ConfigCategory.GENERAL)
+                    OUTPUT_RESOLUTION_KEY -> ContainerUtils.leaveDefaultMode(container, ConfigCategory.GRAPHICS)
                 }
             }
             if (direct) container.saveData()

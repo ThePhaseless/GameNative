@@ -219,6 +219,9 @@ object SupportComponentApplier {
         onProgress: (Float) -> Unit,
         beforeSave: () -> Unit,
         source: String,
+        latestBefore: String? = null,
+        categoriesBefore: String? = null,
+        autoBefore: Boolean? = null,
     ): SupportSuggestionApplier.Result {
         val (extras, config) = edits.partition { isExtraKey(it.key) }
         if (config.isNotEmpty()) {
@@ -230,6 +233,9 @@ object SupportComponentApplier {
                 onProgress = { value, _ -> onProgress(value) },
                 beforeSave = if (extras.isEmpty()) beforeSave else ({ }),
                 source = source,
+                latestBefore = latestBefore,
+                categoriesBefore = categoriesBefore,
+                autoBefore = autoBefore,
             )
             if (result != SupportSuggestionApplier.Result.Done) return result
         }
@@ -350,6 +356,10 @@ object SupportComponentApplier {
                 put("conversationId", conversationId)
                 put("createdAt", appliedAt)
                 put("restored", false)
+                // what a restore puts back: applying drops them for the settings it changes
+                put("latestVersions", live.latestVersions)
+                put("defaultCategories", live.defaultCategories)
+                put("dxwrapperAuto", live.dxwrapperAuto)
                 put(
                     "entries",
                     JSONArray().apply {
@@ -436,6 +446,9 @@ object SupportComponentApplier {
                 onProgress = { value -> onProgress(Step.RESTORE, value) },
                 beforeSave = { },
                 source = SOURCE_RESTORED,
+                latestBefore = if (snapshot.isNull("latestVersions")) null else snapshot.optString("latestVersions"),
+                categoriesBefore = if (snapshot.isNull("defaultCategories")) null else snapshot.optString("defaultCategories"),
+                autoBefore = if (snapshot.isNull("dxwrapperAuto")) null else snapshot.optBoolean("dxwrapperAuto"),
             )
             if (result != SupportSuggestionApplier.Result.Done) return@withContext Result.Failed(editFailure(result))
             withContext(NonCancellable) {

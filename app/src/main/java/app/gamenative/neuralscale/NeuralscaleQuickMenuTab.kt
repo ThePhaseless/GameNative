@@ -31,15 +31,20 @@ import app.gamenative.ui.component.QuickMenuToggleRow
 import app.gamenative.ui.component.SelectorMenuItem
 import app.gamenative.ui.component.SelectorRow
 import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.ContainerUtils
 import com.winlator.container.Container
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private fun persist(container: Container?, key: String, value: String) {
+// internal for the test
+internal fun persist(container: Container?, key: String, value: String) {
     if (container == null) return
     container.putExtra(key, value)
+    // the Graphics tab holds these: it stops following the defaults, or the next launch sync would reset the value
+    if (key != NeuralscaleSettings.EXTRA_ANTI_THROTTLE) ContainerUtils.leaveDefaultMode(container, ConfigCategory.GRAPHICS)
     container.saveData()
 }
 

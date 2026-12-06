@@ -40,6 +40,8 @@ import app.gamenative.ui.theme.ThemedAlertDialog
 import app.gamenative.ui.theme.ThemedDropdownMenu
 import app.gamenative.ui.theme.ThemedDropdownMenuItem
 import app.gamenative.ui.theme.settingsTileColors
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
 import com.alorma.compose.settings.ui.SettingsGroup
 import app.gamenative.ui.component.settings.SettingsMenuLink
 import com.winlator.core.envvars.EnvVarInfo
@@ -47,10 +49,12 @@ import com.winlator.core.envvars.EnvVars
 import com.winlator.core.envvars.EnvVarSelectionType
 
 @Composable
-fun EnvironmentTabContent(state: ContainerConfigState) {
+fun EnvironmentTabContent(state: ContainerConfigState, default: Boolean) {
     val config = state.config.value
     val envVars = EnvVars(config.envVars)
-    SettingsGroup() {
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.ENVIRONMENT, default)
+    DefaultModeBanner(state, ConfigCategory.ENVIRONMENT, default)
+    SettingsGroup(enabled = !locked) {
         if (config.envVars.isNotEmpty()) {
             SettingsEnvVars(
                 colors = settingsTileColors(),
@@ -62,6 +66,7 @@ fun EnvironmentTabContent(state: ContainerConfigState) {
                 envVarAction = {
                     val deleteInteraction = remember { MutableInteractionSource() }
                     IconButton(
+                        enabled = !locked,
                         onClick = {
                             envVars.remove(it)
                             state.config.value = config.copy(envVars = envVars.toString())
@@ -111,10 +116,12 @@ fun EnvironmentTabContent(state: ContainerConfigState) {
                         NoExtractOutlinedTextField(
                             value = envVarName,
                             onValueChange = { envVarName = it },
+                            enabled = !locked,
                             label = { Text(text = stringResource(R.string.name)) },
                             singleLine = true,
                             trailingIcon = {
                                 IconButton(
+                                    enabled = !locked,
                                     onClick = { knownVarsMenuOpen = true },
                                     content = {
                                         Icon(
@@ -156,7 +163,7 @@ fun EnvironmentTabContent(state: ContainerConfigState) {
                     if (selectedEnvVarInfo?.selectionType == EnvVarSelectionType.MULTI_SELECT) {
                         var multiSelectedIndices by remember { mutableStateOf(listOf<Int>()) }
                         SettingsMultiListDropdown(
-                            enabled = true,
+                            enabled = !locked,
                             values = multiSelectedIndices,
                             items = selectedEnvVarInfo.possibleValues,
                             fallbackDisplay = "",
@@ -178,11 +185,12 @@ fun EnvironmentTabContent(state: ContainerConfigState) {
                         NoExtractOutlinedTextField(
                             value = envVarValue,
                             onValueChange = { envVarValue = it },
+                            enabled = !locked,
                             label = { Text(text = stringResource(R.string.value)) },
                             singleLine = true,
                             trailingIcon = if (hasSuggestions) {
                                 {
-                                    IconButton(onClick = { suggestionsExpanded = true }) {
+                                    IconButton(enabled = !locked, onClick = { suggestionsExpanded = true }) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.ViewList,
                                             contentDescription = "Presets",
@@ -238,7 +246,7 @@ fun EnvironmentTabContent(state: ContainerConfigState) {
             confirmButton = {
                 val okInteraction = remember { MutableInteractionSource() }
                 TextButton(
-                    enabled = envVarName.isNotEmpty(),
+                    enabled = envVarName.isNotEmpty() && !locked,
                     interactionSource = okInteraction,
                     modifier = Modifier.focusRing(okInteraction, ButtonDefaults.textShape, width = 2.dp),
                     onClick = {

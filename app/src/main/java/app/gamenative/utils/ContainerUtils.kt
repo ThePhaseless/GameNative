@@ -60,6 +60,12 @@ object ContainerUtils {
     const val WRAPPER_ADRENO_8ELITE = "Turnip Gen8 V30"
     const val WRAPPER_ADRENO_A12 = "Turnip v26.1.0 A12 Fix"
 
+    // container extras of default mode and "always use latest"; "dxwrapper" is already taken (XServerScreen)
+    const val EXTRA_DEFAULT_CATEGORIES = "defaultCategories"
+    const val EXTRA_LATEST_VERSIONS = "latestVersions"
+    const val EXTRA_DXWRAPPER_AUTO = "dxwrapperAuto"
+    const val EXTRA_DXWRAPPER_AUTO_PICK = "dxwrapperAutoPick"
+
     val wrapperDriverDefaults: List<String> =
         listOf(
             WRAPPER_TURNIP_CAPABLE,
@@ -133,6 +139,7 @@ object ContainerUtils {
             GPUInformation.getRenderer(context).orEmpty().contains("adreno", ignoreCase = true),
             Build.VERSION.SDK_INT,
         )
+        Container.refreshDefaults()
     }
 
     fun getGPUCards(context: Context): Map<Int, GpuInfo> {
@@ -162,7 +169,9 @@ object ContainerUtils {
             displayServer = PrefManager.displayServer,
             sfCompatMode = PrefManager.sfCompatMode,
             dxwrapper = PrefManager.dxWrapper,
+            dxwrapperAuto = PrefManager.dxWrapperAuto,
             dxwrapperConfig = PrefManager.dxWrapperConfig,
+            latestVersions = PrefManager.latestVersions,
             audioDriver = PrefManager.audioDriver,
             pulseaudioLowLatency = PrefManager.pulseaudioLowLatency,
             gnaudioLowLatency = PrefManager.gnaudioLowLatency,
@@ -233,13 +242,18 @@ object ContainerUtils {
         )
     }
 
-    fun setDefaultContainerData(containerData: ContainerData) {
+    fun setDefaultContainerData(context: Context, data: ContainerData) {
         // the runtime choice is per game. an html5 default would make every new container webview, with no
         // wine prefix for XServer to boot.
-        if (containerData.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) {
+        if (data.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) {
             Timber.tag("ContainerUtils").w("rejected html5 as the global default container variant")
             return
         }
+        // containers of older versions get their flags against the defaults as they still are
+        migrateDefaultMode(context)
+        val containerData = DefaultSettings.normalized(data)
+        PrefManager.dxWrapperAuto = containerData.dxwrapperAuto
+        PrefManager.latestVersions = containerData.latestVersions
         PrefManager.screenSize = containerData.screenSize
         PrefManager.envVars = containerData.envVars
         PrefManager.graphicsDriver = containerData.graphicsDriver
@@ -321,7 +335,16 @@ object ContainerUtils {
         PrefManager.vibrationIntensity = containerData.vibrationIntensity
     }
 
-    fun toContainerData(container: Container): ContainerData {
+    /**
+     * The container's settings. Categories in default mode carry the current defaults unless
+     * [followDefaults] is false; [defaults] is read at most once, and not at all for html5 or when
+     * no category is in default mode.
+     */
+    fun toContainerData(
+        container: Container,
+        followDefaults: Boolean = true,
+        defaults: () -> ContainerData = ::getDefaultContainerData,
+    ): ContainerData {
         val renderer: String
         val csmt: Boolean
         val videoPciDeviceID: Int
@@ -373,7 +396,7 @@ object ContainerUtils {
         val externalDisplayMode = container.getExternalDisplayMode()
         val externalDisplaySwap = container.isExternalDisplaySwap()
 
-        return ContainerData(
+        val raw = ContainerData(
             name = container.name,
             screenSize = container.screenSize,
             envVars = container.envVars,
@@ -491,8 +514,157 @@ object ContainerUtils {
             lsfgEnabled = container.getExtra(LsfgVkManager.EXTRA_ARMED, "false").toBoolean(),
             windowsVrEnabled = container.getExtra("windowsVrEnabled", "false").toBoolean(),
             openCompositeEnabled = container.getExtra("windowsVrOpenCompositeEnabled", "false").toBoolean(),
+            latestVersions = container.getExtra(EXTRA_LATEST_VERSIONS, ""),
         )
+
+        // html5 has no default mode: no flags, no defaults read
+        if (raw.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) return raw
+        val d by lazy(LazyThreadSafetyMode.NONE, defaults) // read at most once, and only on the branches below
+        // a container saved before the feature has no extras: its flags are computed against the defaults
+        val withAuto = raw.copy(
+            dxwrapperAutoPick = dxAutoPick(container),
+            dxwrapperAuto = if (hasExtra(container, EXTRA_DXWRAPPER_AUTO)) {
+                container.getExtra(EXTRA_DXWRAPPER_AUTO, "0") == "1"
+            } else {
+                DefaultSettings.migratedDxAuto(container.dxWrapper, d.dxwrapperAuto)
+            },
+        )
+        val data = withAuto.copy(
+            defaultCategories = if (hasExtra(container, EXTRA_DEFAULT_CATEGORIES)) {
+                container.getExtra(EXTRA_DEFAULT_CATEGORIES, "")
+            } else {
+                DefaultSettings.matchingCategories(withAuto, d)
+            },
+        )
+        return if (followDefaults && data.defaultCategories.isNotEmpty()) DefaultSettings.withDefaults(data, d) else data
     }
+
+    private fun hasExtra(container: Container, name: String): Boolean = container.getExtra(name, "\u0000") != "\u0000"
+
+    /** The wrapper Auto gives this game ("" = unknown, DXVK): detected at creation, or migrated from the current wrapper. */
+    fun dxAutoPick(container: Container): String =
+        if (hasExtra(container, EXTRA_DXWRAPPER_AUTO_PICK)) container.getExtra(EXTRA_DXWRAPPER_AUTO_PICK, "")
+        else DefaultSettings.migratedDxAutoPick(container.dxWrapper)
+
+    // the one place that writes the flag extras
+    private fun putDefaultModeExtras(container: Container, data: ContainerData) {
+        container.putExtra(EXTRA_DEFAULT_CATEGORIES, data.defaultCategories)
+        container.putExtra(EXTRA_DXWRAPPER_AUTO, if (data.dxwrapperAuto) "1" else "0")
+        // write-once: a ContainerData built from the defaults can never wipe the game's pick
+        if (!hasExtra(container, EXTRA_DXWRAPPER_AUTO_PICK)) container.putExtra(EXTRA_DXWRAPPER_AUTO_PICK, data.dxwrapperAutoPick)
+    }
+
+    private val defaultModeMigrationLock = Any()
+
+    @Volatile
+    private var defaultModeMigrated = false
+
+    /**
+     * Once per process: stores the default-mode flags of containers saved by older versions, against the
+     * defaults as they are now, so a later defaults change cannot turn them custom.
+     */
+    fun migrateDefaultMode(context: Context) = synchronized(defaultModeMigrationLock) {
+        if (defaultModeMigrated) return@synchronized
+        runCatching { migrateDefaultMode(ContainerManager(context).containers, getDefaultContainerData()) }
+            .onSuccess { defaultModeMigrated = true }
+            .onFailure { Timber.tag("ContainerUtils").w(it, "default-mode migration failed") }
+    }
+
+    internal fun migrateDefaultMode(containers: List<Container>, defaults: ContainerData) {
+        containers.forEach { c ->
+            if (hasExtra(c, EXTRA_DEFAULT_CATEGORIES)) return@forEach
+            runCatching {
+                // flags only: applyToContainer would rewrite the registry and can flag the container for unpacking
+                putDefaultModeExtras(c, toContainerData(c, followDefaults = false) { defaults })
+                c.saveData()
+            }.onFailure { Timber.tag("ContainerUtils").w(it, "default-mode migration skipped %s", c.id) }
+        }
+    }
+
+    /**
+     * At launch: writes the current defaults into the categories in default mode and moves every
+     * "always use latest" picker to the newest version of its family ([onDownload]: id, progress or -1).
+     */
+    suspend fun syncFollowedSettings(context: Context, container: Container, onDownload: (String, Float) -> Unit) {
+        val raw = toContainerData(container, followDefaults = false)
+        if (raw.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) return
+        val resolved = if (raw.defaultCategories.isEmpty()) raw else DefaultSettings.withDefaults(raw, getDefaultContainerData())
+        // the defaults are still written when the version lists cannot be loaded
+        val next = try {
+            LatestVersions.resolveForLaunch(context, resolved, onDownload)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag("ContainerUtils").w(e, "latest versions not resolved")
+            resolved
+        }
+        // a container the migration pass could not reach gets its flags stored here
+        if (next != raw || !hasExtra(container, EXTRA_DEFAULT_CATEGORIES)) {
+            // not the saving overload: that one sets the config_changed feedback marker
+            applyToContainer(context, container, next, saveToDisk = false)
+            container.saveData()
+        }
+    }
+
+    /** For a writer that sets a container field directly: [category] stops following the defaults. The caller saves. */
+    fun leaveDefaultMode(container: Container, category: ConfigCategory) {
+        // already custom: no registry read, some callers (the quick menu) run this on every slider step
+        if (hasExtra(container, EXTRA_DEFAULT_CATEGORIES) &&
+            category !in DefaultSettings.parse(container.getExtra(EXTRA_DEFAULT_CATEGORIES, ""))
+        ) {
+            return
+        }
+        val data = toContainerData(container, followDefaults = false)
+        putDefaultModeExtras(container, DefaultSettings.toCustom(data, category))
+    }
+
+    /**
+     * The mirror of [leaveDefaultMode], for a writer that put a field back directly: each of [categories]
+     * follows the defaults again when its values equal them; Graphics and Emulation on another variant or
+     * arch stay custom. Flags only, as in the migration. The caller saves.
+     */
+    fun rejoinDefaultMode(container: Container, categories: Set<ConfigCategory>) {
+        val data = toContainerData(container, followDefaults = false)
+        val stored = DefaultSettings.parse(data.defaultCategories)
+        val candidates = DefaultSettings.judgeable(data, categories - stored, ::getDefaultContainerData)
+        if (candidates.isEmpty()) return
+        val flagged = data.copy(defaultCategories = DefaultSettings.format(stored + candidates))
+        // only the candidates are judged: the other flags stay as stored
+        val back = candidates intersect DefaultSettings.parse(DefaultSettings.stillDefault(flagged, getDefaultContainerData()))
+        if (back.isNotEmpty()) putDefaultModeExtras(container, data.copy(defaultCategories = DefaultSettings.format(stored + back)))
+    }
+
+    /**
+     * Runs [write], which sets container fields directly (game fixes), then takes every category it
+     * changed out of default mode, unfollows "always use latest" for every version it changed and
+     * saves, so the next launch sync does not undo the write.
+     */
+    fun keepDirectWrites(container: Container, write: () -> Unit) {
+        // normalized: a wrapper [write] sets while Auto is on drops the marker, or both sides would resolve to the Auto pick
+        val before = DefaultSettings.normalized(toContainerData(container, followDefaults = false))
+        write()
+        val rawAfter = toContainerData(container, followDefaults = false)
+        val after = DefaultSettings.normalized(rawAfter)
+        val set = DefaultSettings.parse(after.defaultCategories)
+        // both sides through copy: it rewrites config strings, so a bare comparison with [after] would always differ
+        val changed = set.filter { it.copy(before, after) != it.copy(after, after) }
+        val latest = withoutChangedVersions(before, after)
+        // the Auto marker also drops when Graphics is already custom, where [changed] is empty
+        if (changed.isEmpty() && latest == after.latestVersions && after.dxwrapperAuto == rawAfter.dxwrapperAuto) return
+        putDefaultModeExtras(container, after.copy(defaultCategories = DefaultSettings.format(set - changed.toSet())))
+        container.putExtra(EXTRA_LATEST_VERSIONS, latest)
+        container.saveData()
+    }
+
+    /**
+     * [after]'s "always use latest" map without the pickers whose stored version differs from [before]:
+     * a version a config or a direct writer changed is pinned. The rule is "changed", not "named": the
+     * config maps also carry versions BestConfigService filled in from the defaults.
+     */
+    private fun withoutChangedVersions(before: ContainerData, after: ContainerData): String =
+        ConfigCategory.entries.flatMap { it.latestKeys }.fold(after.latestVersions) { latest, key ->
+            if (LatestVersions.version(after, key) != LatestVersions.version(before, key)) LatestVersions.with(latest, key, null) else latest
+        }
 
     fun applyToContainer(context: Context, appId: String, containerData: ContainerData) {
         val container = getContainer(context, appId)
@@ -762,7 +934,8 @@ object ContainerUtils {
                 else -> updatedData
             }
         }
-        return updatedData
+        // a version the config changed is pinned: that picker stops following "always use latest"
+        return updatedData.copy(latestVersions = withoutChangedVersions(containerData, updatedData))
     }
 
     fun applyToContainer(context: Context, container: Container, containerData: ContainerData) {
@@ -970,6 +1143,17 @@ object ContainerUtils {
         container.setHdrEnabled(containerData.hdrEnabled)
         Timber.d("Container set: preferredInputApi=%s, dinputMapperType=0x%02x", api, containerData.dinputMapperType)
 
+        // a category stays in default mode only while the written values equal what the defaults resolve to
+        val flagged = DefaultSettings.normalized(containerData)
+        // no defaults read when nothing can be in default mode
+        val defaultCategories = if (newVariantIsHtml5 || flagged.defaultCategories.isEmpty()) {
+            ""
+        } else {
+            DefaultSettings.stillDefault(flagged, getDefaultContainerData())
+        }
+        putDefaultModeExtras(container, flagged.copy(defaultCategories = defaultCategories))
+        container.putExtra(EXTRA_LATEST_VERSIONS, containerData.latestVersions)
+
         if (saveToDisk) {
             // Mark that config has been changed, so we can show feedback dialog after next game run
             container.putExtra("config_changed", "true")
@@ -1176,13 +1360,6 @@ object ContainerUtils {
         }
         Timber.d("Prepared container drives: $drives")
 
-        // Prepare container data with default DX wrapper to start
-        val initialDxWrapper = if (customConfig?.dxwrapper != null) {
-            customConfig.dxwrapper
-        } else {
-            PrefManager.dxWrapper // Use default until we get the real version
-        }
-
         // Set up data for container creation
         val data = JSONObject()
         data.put("name", "container_$containerId")
@@ -1293,87 +1470,18 @@ object ContainerUtils {
         // Initialize container with default/custom config or best config
         var containerData = if (customConfig != null) {
             // Use custom config, but ensure drives are set if not specified
-            if (customConfig.drives == Container.DEFAULT_DRIVES) {
-                customConfig.copy(drives = drives)
-            } else {
-                customConfig
-            }
+            val custom = if (customConfig.drives == Container.DEFAULT_DRIVES) customConfig.copy(drives = drives) else customConfig
+            custom.copy(defaultCategories = DefaultSettings.ALL)
         } else {
-            // Use default config with drives
-            ContainerData(
-                screenSize = PrefManager.screenSize,
-                envVars = PrefManager.envVars,
-                cpuList = PrefManager.cpuList,
-                cpuListWoW64 = PrefManager.cpuListWoW64,
-                graphicsDriver = PrefManager.graphicsDriver,
-                graphicsDriverVersion = PrefManager.graphicsDriverVersion,
-                graphicsDriverConfig = PrefManager.graphicsDriverConfig,
-                rendererPresentMode = PrefManager.rendererPresentMode,
-                displayRenderer = PrefManager.displayRendererMode,
-                displayServer = PrefManager.displayServer,
-                sfCompatMode = PrefManager.sfCompatMode,
-                dxwrapper = initialDxWrapper,
-                dxwrapperConfig = PrefManager.dxWrapperConfig,
-                audioDriver = PrefManager.audioDriver,
-                pulseaudioLowLatency = PrefManager.pulseaudioLowLatency,
-                gnaudioLowLatency = PrefManager.gnaudioLowLatency,
-                micEnabled = PrefManager.micEnabled,
-                wincomponents = PrefManager.winComponents,
-                drives = drives,
-                execArgs = PrefManager.execArgs,
-                showFPS = false,
-                launchRealSteam = PrefManager.launchRealSteam,
-                launchBionicSteam = PrefManager.launchBionicSteam,
-                wow64Mode = PrefManager.wow64Mode,
-                startupSelection = PrefManager.startupSelection.toByte(),
-                box86Version = PrefManager.box86Version,
-                box64Version = PrefManager.box64Version,
-                box86Preset = PrefManager.box86Preset,
-                box64Preset = PrefManager.box64Preset,
-                desktopTheme = WineThemeManager.DEFAULT_DESKTOP_THEME,
-                language = PrefManager.containerLanguage,
-                containerVariant = PrefManager.containerVariant,
-                wineVersion = PrefManager.wineVersion,
-                emulator = PrefManager.emulator,
-                fexcoreVersion = PrefManager.fexcoreVersion,
-                fexcoreTSOMode = PrefManager.fexcoreTSOMode,
-                fexcoreX87Mode = PrefManager.fexcoreX87Mode,
-                fexcoreMultiBlock = PrefManager.fexcoreMultiBlock,
-                fexcorePreset = PrefManager.fexcorePreset,
-                renderer = PrefManager.renderer,
-                csmt = PrefManager.csmt,
-                videoPciDeviceID = PrefManager.videoPciDeviceID,
-                offScreenRenderingMode = PrefManager.offScreenRenderingMode,
-                strictShaderMath = PrefManager.strictShaderMath,
-                useDRI3 = PrefManager.useDRI3,
-                hdrEnabled = PrefManager.hdrEnabled,
-                gamescopeOutputResolution = PrefManager.gamescopeOutputResolution,
-                gamescopeGuestGl = PrefManager.gamescopeGuestGl,
-                neuralscaleBackend = PrefManager.neuralscaleBackend,
-                neuralscaleSync = PrefManager.neuralscaleSync,
-                neuralscaleSharpness = PrefManager.neuralscaleSharpness,
-                neuralscaleSpoof = PrefManager.neuralscaleSpoof,
-                neuralscalePower = PrefManager.neuralscalePower,
-                neuralscaleUltraPerf = PrefManager.neuralscaleUltraPerf,
-                videoMemorySize = PrefManager.videoMemorySize,
-                mouseWarpOverride = PrefManager.mouseWarpOverride,
-                enableXInput = PrefManager.xinputEnabled,
-                enableDInput = PrefManager.dinputEnabled,
-                dinputMapperType = PrefManager.dinputMapperType.toByte(),
-                disableMouseInput = PrefManager.disableMouseInput,
-                forceDlc = PrefManager.forceDlc,
-                steamOfflineMode = PrefManager.steamOfflineMode,
-                loadMods = PrefManager.loadMods,
-                epicOfflineMode = PrefManager.epicOfflineMode,
-                useLegacyDRM = PrefManager.useLegacyDRM,
-                unpackFiles = PrefManager.unpackFiles,
-                suspendPolicy = PrefManager.suspendPolicy,
-                fasterExternalLoading = PrefManager.fasterExternalLoading,
-                portraitMode = PrefManager.portraitMode,
-                portraitBelowCutout = PrefManager.portraitBelowCutout,
-                externalDisplayMode = PrefManager.externalDisplayInputMode,
-                externalDisplaySwap = PrefManager.externalDisplaySwap,
-                vibrationIntensity = PrefManager.vibrationIntensity,
+            // the defaults with this game's drives; Auto resolves with the game's own DX pick (Steam only)
+            val dxAutoPick = if (gameSource == GameSource.STEAM) fetchDxAutoPick(appId) else ""
+            DefaultSettings.resolveDxAuto(
+                getDefaultContainerData().copy(
+                    drives = drives,
+                    showFPS = false,
+                    defaultCategories = DefaultSettings.ALL,
+                    dxwrapperAutoPick = dxAutoPick,
+                ),
             )
         }
 
@@ -1409,60 +1517,43 @@ object ContainerUtils {
             }
         }
 
-        // If custom config is provided, just apply it and return
-        if (customConfig?.dxwrapper != null) {
-            applyToContainer(context, container, containerData)
-            SessionReport.markConfigApplied(container, if (bestConfigMap.isNullOrEmpty()) "default" else "known", bestConfigMatch)
-            return container
-        }
-
-        // No custom config, so determine the DX wrapper synchronously (only for Steam games)
-        // For GOG and Custom Games, use the default DX wrapper from preferences
-        if (gameSource == GameSource.STEAM) {
-            runBlocking {
-                try {
-                    Timber.i("Fetching DirectX version synchronously for app $appId")
-
-                    val gameId = extractGameIdFromContainerId(appId)
-                    // Create CompletableDeferred to wait for result
-                    val deferred = kotlinx.coroutines.CompletableDeferred<Int>()
-
-                    // Start the async fetch but wait for it to complete
-                    SteamUtils.fetchDirect3DMajor(gameId) { dxVersion ->
-                        deferred.complete(dxVersion)
-                    }
-
-                    // Wait for the result with a timeout
-                    val dxVersion = try {
-                        withTimeout(10000) { deferred.await() }
-                    } catch (e: Exception) {
-                        Timber.w(e, "Timeout waiting for DirectX version")
-                        -1 // Default on timeout
-                    }
-
-                    // Set wrapper based on DirectX version
-                    val newDxWrapper = when {
-                        dxVersion == 12 -> "vkd3d"
-                        dxVersion in 1..8 -> "wined3d"
-                        else -> containerData.dxwrapper // Keep existing for DX10/11 or errors
-                    }
-
-                    // Update the wrapper if needed
-                    if (newDxWrapper != containerData.dxwrapper) {
-                        Timber.i("Setting DX wrapper for app $appId to $newDxWrapper (DirectX version: $dxVersion)")
-                        containerData.dxwrapper = newDxWrapper
-                    }
-                } catch (e: Exception) {
-                    Timber.w(e, "Error determining DirectX version: ${e.message}")
-                    // Continue with default wrapper on error
-                }
-            }
-        }
-
-        // Apply container data with the determined DX wrapper
+        // applyToContainer keeps in default mode only the categories that still equal the defaults after the tweaks above
         applyToContainer(context, container, containerData)
         SessionReport.markConfigApplied(container, if (bestConfigMap.isNullOrEmpty()) "default" else "known", bestConfigMatch)
         return container
+    }
+
+    /** The wrapper Auto gives a Steam game, from its DirectX version on PCGamingWiki: "vkd3d", "wined3d" or "" (unknown). */
+    private fun fetchDxAutoPick(appId: String): String = runBlocking {
+        try {
+            Timber.i("Fetching DirectX version synchronously for app $appId")
+
+            val gameId = extractGameIdFromContainerId(appId)
+            // Create CompletableDeferred to wait for result
+            val deferred = kotlinx.coroutines.CompletableDeferred<Int>()
+
+            // Start the async fetch but wait for it to complete
+            SteamUtils.fetchDirect3DMajor(gameId) { dxVersion ->
+                deferred.complete(dxVersion)
+            }
+
+            // Wait for the result with a timeout
+            val dxVersion = try {
+                withTimeout(10000) { deferred.await() }
+            } catch (e: Exception) {
+                Timber.w(e, "Timeout waiting for DirectX version")
+                -1 // Default on timeout
+            }
+
+            when {
+                dxVersion == 12 -> "vkd3d"
+                dxVersion in 1..8 -> "wined3d"
+                else -> "" // DX9/10/11 or errors
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Error determining DirectX version: ${e.message}")
+            ""
+        }
     }
 
     fun getOrCreateContainer(context: Context, appId: String): Container {

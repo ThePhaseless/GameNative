@@ -1,5 +1,7 @@
 package app.gamenative.utils
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import app.gamenative.PrefManager
 import com.winlator.container.Container
 import com.winlator.container.ContainerData
@@ -15,17 +17,21 @@ class ContainerUtilsDefaultVariantTest {
 
     @Test
     fun setDefaultContainerData_rejectsHtml5Variant() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         installFakePrefManager(FakeDataStore()).use {
             ContainerUtils.setDefaultContainerData(
+                context,
                 ContainerData(containerVariant = Container.GLIBC, screenSize = "1280x720"),
             )
             awaitUntil { PrefManager.screenSize == "1280x720" }
 
             ContainerUtils.setDefaultContainerData(
+                context,
                 ContainerData(containerVariant = Container.CONTAINER_VARIANT_HTML5, screenSize = "640x480"),
             )
             // writes land in order, so once this marker is visible the rejected save had its chance too.
             ContainerUtils.setDefaultContainerData(
+                context,
                 ContainerData(containerVariant = Container.GLIBC, screenSize = "1280x720", envVars = "MARK=1"),
             )
             awaitUntil { PrefManager.envVars == "MARK=1" }

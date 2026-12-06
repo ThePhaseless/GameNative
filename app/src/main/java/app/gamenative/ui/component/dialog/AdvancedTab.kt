@@ -7,13 +7,17 @@ import app.gamenative.R
 import app.gamenative.ui.component.settings.SettingsCPUList
 import app.gamenative.ui.component.settings.SettingsListDropdown
 import app.gamenative.ui.theme.settingsTileColors
+import app.gamenative.utils.ConfigCategory
+import app.gamenative.utils.DefaultSettings
 import com.alorma.compose.settings.ui.SettingsGroup
 
 @Composable
-fun AdvancedTabContent(state: ContainerConfigState) {
+fun AdvancedTabContent(state: ContainerConfigState, default: Boolean) {
     val config = state.config.value
+    val locked = DefaultSettings.isLocked(config, ConfigCategory.ADVANCED, default)
 
-    SettingsGroup() {
+    DefaultModeBanner(state, ConfigCategory.ADVANCED, default)
+    SettingsGroup(enabled = !locked) {
         SettingsListDropdown(
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.startup_selection)) },

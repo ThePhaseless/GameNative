@@ -76,6 +76,7 @@ import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.utils.BestConfigService
 import app.gamenative.utils.CloudSaveBackupManager
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DefaultSettings
 import app.gamenative.utils.DeviceGameStatsCache
 import app.gamenative.utils.SessionReport
 import app.gamenative.utils.DiagnosticsLog
@@ -1068,7 +1069,14 @@ abstract class BaseAppScreen {
     protected fun resetContainerToDefaults(context: Context, libraryItem: LibraryItem) {
         val appId = libraryItem.appId
         val container = ContainerUtils.getOrCreateContainer(context, appId)
-        val defaults = ContainerUtils.getDefaultContainerData().copy(drives = container.drives)
+        // every category back in default mode; Auto keeps resolving with this game's own DX pick
+        val defaults = DefaultSettings.resolveDxAuto(
+            ContainerUtils.getDefaultContainerData().copy(
+                drives = container.drives,
+                defaultCategories = DefaultSettings.ALL,
+                dxwrapperAutoPick = ContainerUtils.dxAutoPick(container),
+            ),
+        )
         val isHtml5 = container.containerVariant
             .equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)
 
