@@ -1,0 +1,162 @@
+name: Release APKs
+
+# Builds the universal APKs, signs them with the fork key and attaches them to the published release.
+# Run it by hand on master to get signed APKs without a release and to warm the Gradle cache:
+# setup-gradle writes the cache only from the default branch, and release (tag) runs only read it.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name || github.ref_name }}
+  BUILD_TOOLS_VERSION: "34.0.0"
+
+jobs:
+  build:
+    name: build (${{ matrix.flavor }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read # check out the code
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [legacy, modern]
+    env:
+      FLAVOR: ${{ matrix.flavor }}
+      NDK_VERSION: "27.3.13750724" # android.ndkVersion in app/build.gradle.kts
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /mnt/swapfile.ci
+          sudo chmod 600 /mnt/swapfile.ci
+          sudo mkswap /mnt/swapfile.ci
+          sudo swapon /mnt/swapfile.ci
+          free -m
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out leveldb + snappy submodules
+        run: git submodule update --init --recursive iq80-leveldb/upstream snappy-java/upstream
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install NDK and CMake
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "cmake;3.22.1" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        # Only master runs started by the owner write this cache; release runs only read it.
+        # zizmor: ignore[cache-poisoning]
+        with:
+          cache-provider: basic # open-source actions/cache backend, no commercial caching component
+
+      - name: Build app bundle
+        run: |
+          : > local.properties # the secrets plugin needs the file; fork builds carry no API keys
+          ./gradlew ":app:bundle${FLAVOR^}Release"
+          ./gradlew --stop
+
+      - name: Build universal APK
+        run: |
+          name="gamenative-${TAG//\//-}"
+          [ "$FLAVOR" = legacy ] || name="$name-$FLAVOR"
+          java -Xmx3g -jar tools/bundletool-all-1.17.2.jar build-apks \
+            --bundle="app/build/outputs/bundle/${FLAVOR}Release/app-${FLAVOR}-release.aab" \
+            --output=universal.apks --mode=universal
+          mkdir unsigned
+          unzip -p universal.apks universal.apk > "unsigned/$name.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ matrix.flavor }}
+          path: unsigned/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  release:
+    name: sign and attach
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Signing secrets live in this environment, which only master and v* tags may use.
+    environment: release-signing
+    permissions:
+      contents: write # upload release assets
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unsigned-*
+          merge-multiple: true
+          path: unsigned
+
+      - name: Install build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS_VERSION" > /dev/null
+
+      - name: Sign and check the APKs
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          for v in SIGNING_KEYSTORE_BASE64 SIGNING_KEYSTORE_PASSWORD SIGNING_CERT_SHA256; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set in environment release-signing"; exit 1; }
+          done
+          ks="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ks"
+          apksigner="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
+          # Accept keytool's "AB:CD:..." form too; apksigner prints lowercase hex without separators.
+          want=$(printf '%s' "${SIGNING_CERT_SHA256,,}" | tr -d ': ')
+          mkdir dist
+          for apk in unsigned/*.apk; do
+            out="dist/${apk#unsigned/}"
+            "$apksigner" sign --ks "$ks" --ks-key-alias gamenative \
+              --ks-pass env:SIGNING_KEYSTORE_PASSWORD --key-pass env:SIGNING_KEYSTORE_PASSWORD \
+              --v4-signing-enabled false --out "$out" "$apk"
+            "$apksigner" verify --print-certs "$out" | tee certs.txt
+            grep -qx "Signer #1 certificate SHA-256 digest: $want" certs.txt \
+              || { echo "::error::$out is not signed with the certificate in vars.SIGNING_CERT_SHA256"; exit 1; }
+          done
+          cd dist
+          sha256sum -- *.apk | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apks
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: gh release upload --clobber --repo "$GITHUB_REPOSITORY" "$TAG" -- *.apk SHA256SUMS.txt
