@@ -93,7 +93,7 @@ fun <K> GameContentDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
+                    .background(MaterialTheme.colorScheme.background)
                     .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.Start,
             ) {
@@ -186,7 +186,8 @@ fun <K> GameContentDialog(
                     ) {
                         Text(
                             modifier = Modifier.weight(0.5f),
-                            text = if (loading) "" else footerText
+                            text = if (loading) "" else footerText,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
 
                         RingButton(

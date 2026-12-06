@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,7 @@ import app.gamenative.PrefManager
 import app.gamenative.steamcontroller.ScMenuNav
 import app.gamenative.steamcontroller.TritonProtocol
 import app.gamenative.ui.icons.InputIcons
+import app.gamenative.ui.theme.glyphFilter
 
 /**
  * Renders a controller button as GameNative's own Xbox glyph (Kenney input-prompt icons via [InputIcons]) instead of
@@ -40,17 +42,35 @@ private fun xboxGlyphRes(buttonBit: Int, swapFaceButtons: Boolean): Int? = when 
     else -> null
 }
 
-/** A single Xbox button glyph for the given SC [buttonBit], or nothing if that bit has no glyph. */
+/**
+ * A single Xbox button glyph for the given SC [buttonBit], or nothing if that bit has no glyph. [beside] is the color of
+ * the text next to it: a dark one means a light backing, where the glyph takes that color (see [glyphFilter]).
+ */
 @Composable
-fun ScButtonGlyph(buttonBit: Int, modifier: Modifier = Modifier, size: Dp = 24.dp) {
+fun ScButtonGlyph(
+    buttonBit: Int,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    beside: Color = MaterialTheme.colorScheme.onSurface,
+) {
     val res = xboxGlyphRes(buttonBit, PrefManager.swapFaceButtons) ?: return
-    Image(painter = painterResource(res), contentDescription = null, modifier = modifier.size(size))
+    Image(
+        painter = painterResource(res),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        colorFilter = glyphFilter(beside),
+    )
 }
 
 /** The d-pad glyph (directional focus movement). */
 @Composable
 fun ScDpadGlyph(modifier: Modifier = Modifier, size: Dp = 24.dp) {
-    Image(painter = painterResource(InputIcons.Xbox.dpad), contentDescription = null, modifier = modifier.size(size))
+    Image(
+        painter = painterResource(InputIcons.Xbox.dpad),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        colorFilter = glyphFilter(MaterialTheme.colorScheme.onSurface),
+    )
 }
 
 /** A compact "glyph + label" pair for a dialog's button-legend footer. */
@@ -66,8 +86,11 @@ fun ScLegendHint(buttonBit: Int, text: String) {
  *  [InputIcons] drawables shown side by side before [text]. */
 @Composable
 fun ScIconLegendHint(icons: List<Int>, text: String) {
+    val filter = glyphFilter(MaterialTheme.colorScheme.onSurface)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        icons.forEach { Image(painter = painterResource(it), contentDescription = null, modifier = Modifier.size(18.dp)) }
+        icons.forEach {
+            Image(painter = painterResource(it), contentDescription = null, modifier = Modifier.size(18.dp), colorFilter = filter)
+        }
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

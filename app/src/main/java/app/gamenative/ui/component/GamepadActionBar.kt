@@ -42,6 +42,7 @@ import app.gamenative.PrefManager
 import app.gamenative.R
 import app.gamenative.ui.icons.InputIcons
 import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.ui.theme.glyphFilter
 import app.gamenative.ui.theme.scaleAlpha
 import app.gamenative.ui.util.shouldShowGamepadUI
 
@@ -106,7 +107,8 @@ private fun GamepadButtonHint(
             painter = painterResource(iconRes),
             contentDescription = label,
             modifier = Modifier.size(iconSize),
-            colorFilter = if (PluviaTheme.footerGlyphInvert) InvertGlyphFilter else null,
+            // a theme's own invert flag wins; else a dark label means a light bar, where the glyphs take the label's color
+            colorFilter = if (PluviaTheme.footerGlyphInvert) InvertGlyphFilter else glyphFilter(labelColor),
         )
 
         Text(

@@ -1,7 +1,9 @@
 package app.gamenative.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonColors
@@ -17,6 +19,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,19 +31,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import app.gamenative.PrefManager
 import app.gamenative.theme.HomeRowGeometry
 import app.gamenative.theme.ThemeBar
 import app.gamenative.theme.ThemeContrast
@@ -327,6 +335,15 @@ internal fun onFill(fill: Color, under: Color, candidates: List<Color?>, min: Do
     return Color(ThemeContrast.onFill(f, min, candidates.map { it?.toArgb() }))
 }
 
+/**
+ * The color a controller button glyph takes beside [text], or null to keep its own. The glyphs are white or Xbox-colored
+ * drawables made for a dark backing; a text that reads better on white than on black sits on a light one.
+ */
+internal fun glyphTint(text: Color): Color? = text.takeIf { contrast(it, Color.White) > contrast(it, Color.Black) }
+
+/** [glyphTint] as the filter of the glyph's `Image`. */
+internal fun glyphFilter(text: Color): ColorFilter? = glyphTint(text)?.let { ColorFilter.tint(it) }
+
 /** Smallest contrast of an off switch track against the rows it sits on, and of each handle against its track. */
 private const val MIN_TRACK_EDGE = 1.5f
 
@@ -359,6 +376,33 @@ internal fun ThemeSpec.isLightBackground(): Boolean {
 
 /** Theme accent: the flat primary, or the first stop of the accent gradient where only a color fits. */
 private fun ThemeSpec.accentSource(): Int? = primary ?: accentGradient?.colors?.firstOrNull()
+
+/**
+ * Whether the Material You colors under [spec] are the phone's dark set. The phone's own mode decides without a theme,
+ * or with one that only sets font, corner radius, text sizes or motion. A theme that brings colors was written for one
+ * kind of page, dark unless its own page is light, and the phone's other set would put its text on unreadable backings.
+ */
+internal fun systemBaseIsDark(spec: ThemeSpec, phoneDark: Boolean): Boolean {
+    val colorless = spec.copy(cornerRadiusDp = null, fontFile = null, typography = null, motion = null).isEmpty
+    return if (colorless) phoneDark else !spec.isLightBackground()
+}
+
+/** [spec] over the phone's Material You colors; a null [system] (switch off, Android < 12) keeps [spec] as is. */
+internal fun withSystemColors(spec: ThemeSpec, system: ColorScheme?): ThemeSpec {
+    if (system == null) return spec
+    // a theme whose accent is a gradient keeps it everywhere: a flat system accent would win over the gradient's color
+    val themeAccent = spec.accentGradient != null
+    return ThemeSpec(
+        background = system.background.toArgb(),
+        surface = system.surfaceContainer.toArgb(),
+        surfaceVariant = system.surfaceContainerHigh.toArgb(),
+        primary = system.primary.toArgb().takeUnless { themeAccent },
+        onPrimary = system.onPrimary.toArgb().takeUnless { themeAccent },
+        text = system.onSurface.toArgb(),
+        textMuted = system.onSurfaceVariant.toArgb(),
+        outline = system.outline.toArgb(),
+    ).overlay(spec)
+}
 
 internal fun buildColorScheme(spec: ThemeSpec): ColorScheme {
     if (spec.isEmpty) return DarkColorScheme
@@ -458,6 +502,9 @@ internal fun buildPluviaColors(spec: ThemeSpec, scheme: ColorScheme, density: Fl
     val accent = scheme.primary
     val focus = spec.focus.toColor()?.let { readable(it, MIN_ACCENT_CONTRAST, listOf(scheme.background, scheme.surface)) }
     val pageBacks = listOf(scheme.background, scheme.surface)
+    // semantic colors keep their hue but must read on the theme's own page, like the accent
+    val semanticBacks = listOf(scheme.background, scheme.surface, scheme.surfaceVariant)
+    fun semantic(c: Color) = readable(c, MIN_ACCENT_CONTRAST, semanticBacks)
     val card = spec.card.toColor()
     val button = spec.button.toColor()
     val themeText = spec.text.toColor()
@@ -474,6 +521,21 @@ internal fun buildPluviaColors(spec: ThemeSpec, scheme: ColorScheme, density: Fl
         else -> null
     }
     val colors = d.copy(
+        statusInstalled = semantic(d.statusInstalled),
+        statusDownloading = semantic(d.statusDownloading),
+        statusAvailable = semantic(d.statusAvailable),
+        statusAway = semantic(d.statusAway),
+        statusOffline = semantic(d.statusOffline),
+        friendOnline = semantic(d.friendOnline),
+        friendOffline = semantic(d.friendOffline),
+        friendInGame = semantic(d.friendInGame),
+        friendAwayOrSnooze = semantic(d.friendAwayOrSnooze),
+        friendInGameAwayOrSnooze = semantic(d.friendInGameAwayOrSnooze),
+        friendBlocked = semantic(d.friendBlocked),
+        accentPink = semantic(d.accentPink),
+        accentSuccess = semantic(d.accentSuccess),
+        accentWarning = semantic(d.accentWarning),
+        accentDanger = semantic(d.accentDanger),
         accentCyan = if (themedAccent) accent else d.accentCyan,
         accentPurple = if (themedAccent) accent else d.accentPurple,
         surfacePanel = (if (spec.surface != null || light) scheme.surface else d.surfacePanel).scaleAlpha(panel),
@@ -588,21 +650,29 @@ fun PluviaTheme(
     spec: ThemeSpec = ThemeSpec.EMPTY,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = remember(spec) { buildColorScheme(spec) }
+    val context = LocalContext.current
+    // system colors sit under any enabled theme; the activity restarts or recomposes when the wallpaper or dark mode changes
+    val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !LocalInspectionMode.current && PrefManager.useMaterialYou) {
+        if (systemBaseIsDark(spec, isSystemInDarkTheme())) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        null
+    }
+    val applied = withSystemColors(spec, system)
+    val colorScheme = remember(applied) { buildColorScheme(applied) }
     val density = LocalDensity.current.density
     // We can use LightPluviaColors when ready
-    val pluviaColors = remember(spec, colorScheme, density) { buildPluviaColors(spec, colorScheme, density) }
-    val shapes = remember(spec.cornerRadiusDp) { buildShapes(spec.cornerRadiusDp?.coerceAtLeast(0f)?.dp) }
-    val fileTypography = rememberThemeTypography(spec.fontFile)
-    val textScale = spec.typography?.scale?.coerceIn(ThemeTypography.MIN_SCALE, ThemeTypography.MAX_SCALE)
-    val letterSpacing = spec.typography?.letterSpacingEm?.takeIf { it != 0f }
+    val pluviaColors = remember(applied, colorScheme, density) { buildPluviaColors(applied, colorScheme, density) }
+    val shapes = remember(applied.cornerRadiusDp) { buildShapes(applied.cornerRadiusDp?.coerceAtLeast(0f)?.dp) }
+    val fileTypography = rememberThemeTypography(applied.fontFile)
+    val textScale = applied.typography?.scale?.coerceIn(ThemeTypography.MIN_SCALE, ThemeTypography.MAX_SCALE)
+    val letterSpacing = applied.typography?.letterSpacingEm?.takeIf { it != 0f }
     val sizedTypography = if (textScale == null && letterSpacing == null) {
         fileTypography
     } else {
         remember(fileTypography, textScale, letterSpacing) { fileTypography.themed(textScale ?: 1f, letterSpacing ?: 0f) }
     }
-    val glowColor = spec.textRoles?.glowColor
-    val glowDp = spec.textRoles?.glowDp?.takeIf { it > 0f }
+    val glowColor = applied.textRoles?.glowColor
+    val glowDp = applied.textRoles?.glowDp?.takeIf { it > 0f }
     val typography = if (glowColor == null || glowDp == null) {
         sizedTypography
     } else {
@@ -611,10 +681,12 @@ fun PluviaTheme(
         }
     }
 
-    val lightBars = remember(spec) { !spec.isEmpty && spec.isLightBackground() }
+    val lightBars = remember(applied) { !applied.isEmpty && applied.isLightBackground() }
     val view = LocalView.current
     if (!view.isInEditMode) {
         val window = (view.context as Activity).window
+        // a shown status bar fits the decor (MainActivity.applyImmersiveMode), so its strip is the window background: match the page
+        window.decorView.setBackgroundColor(colorScheme.background.toArgb())
         val insetsController = WindowCompat.getInsetsController(window, view)
         insetsController.isAppearanceLightStatusBars = lightBars
         insetsController.isAppearanceLightNavigationBars = lightBars
@@ -622,7 +694,7 @@ fun PluviaTheme(
 
     CompositionLocalProvider(
         LocalPluviaColors provides pluviaColors,
-        LocalThemeSpec provides spec,
+        LocalThemeSpec provides applied,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

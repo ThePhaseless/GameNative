@@ -271,8 +271,8 @@ internal fun RecommendedGameScreen(
             // Review score
             if (game.reviewScore != null) {
                 val scoreColor = when {
-                    game.reviewScore >= 70 -> Color(0xFF4CAF50)
-                    game.reviewScore >= 40 -> Color(0xFFB9A074)
+                    game.reviewScore >= 70 -> PluviaTheme.colors.statusInstalled
+                    game.reviewScore >= 40 -> if (PluviaTheme.isThemed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFB9A074)
                     else -> MaterialTheme.colorScheme.error
                 }
                 val summaryResId = when {

@@ -2872,7 +2872,15 @@ private fun QuickMenuSwitch(
             modifier = Modifier
                 .size(22.dp)
                 .align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart)
-                .background(Color.White, CircleShape),
+                .background(
+                    when {
+                        // on the accent track the accent's own text color reads; white vanishes on a light accent
+                        enabled && PluviaTheme.isThemed -> MaterialTheme.colorScheme.onPrimary
+                        !enabled && PluviaTheme.isLight -> MaterialTheme.colorScheme.outline
+                        else -> Color.White
+                    },
+                    CircleShape,
+                ),
         )
     }
 }

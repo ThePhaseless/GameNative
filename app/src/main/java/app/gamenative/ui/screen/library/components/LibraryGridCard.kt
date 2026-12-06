@@ -97,6 +97,7 @@ import app.gamenative.ui.component.focusRing
 import app.gamenative.ui.data.GameCardStats
 import app.gamenative.ui.enums.PaneType
 import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.ui.theme.StatusInstalled
 import app.gamenative.ui.theme.ThemedTitleText
 import app.gamenative.ui.util.ListItemImage
 import app.gamenative.utils.CustomGameScanner
@@ -878,7 +879,8 @@ private fun GridStatusIcons(appInfo: LibraryItem) {
                 Icon(
                     Icons.Filled.Check,
                     contentDescription = stringResource(R.string.library_installed),
-                    tint = PluviaTheme.colors.statusInstalled,
+                    // drawn on its own dark circle, so it keeps the bright green on every page color
+                    tint = StatusInstalled,
                     modifier = Modifier.size(12.dp),
                 )
             }
@@ -894,7 +896,7 @@ private fun GridStatusIcons(appInfo: LibraryItem) {
                 Icon(
                     Icons.Filled.Face4,
                     contentDescription = stringResource(R.string.library_family_shared),
-                    tint = MaterialTheme.colorScheme.tertiary,
+                    tint = if (PluviaTheme.isLight) Color.White else MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(12.dp),
                 )
             }

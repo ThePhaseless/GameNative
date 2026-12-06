@@ -53,6 +53,7 @@ import app.gamenative.steamcontroller.ScOverlayLayout
 import app.gamenative.steamcontroller.ScOverlayStore
 import app.gamenative.steamcontroller.TritonProtocol
 import app.gamenative.ui.icons.InputIcons
+import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.util.SnackbarManager
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -148,10 +149,14 @@ fun ScOverlayEditorDialog(
     val selectedKind = presentMenus.firstOrNull { it.location == selectedMenu }?.kind
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // A light page has dark texts: it veils the game with its own color and lets less of the dark preview through
+        // the panel, so they read wherever the preview is dragged.
+        val light = PluviaTheme.isLight
+        val veil = if (light) MaterialTheme.colorScheme.background else Color.Black
         // Focusable root (scCaptureFocus) so the SC bridge's synthetic d-pad / zoom (trigger) / bumper keys reach us —
         // the controller is not an Android input device.
         Box(
-            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.82f))
+            modifier = Modifier.fillMaxSize().background(veil.copy(alpha = 0.82f))
                 .scCaptureFocus()
                 .onPreviewKeyEvent { ev ->
                     if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -206,7 +211,7 @@ fun ScOverlayEditorDialog(
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)).padding(12.dp),
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = if (light) 0.75f else 0.55f)).padding(12.dp),
             ) {
                 if (!keyboard) {
                     Text(
@@ -215,7 +220,7 @@ fun ScOverlayEditorDialog(
                             else -> "Placing:  ${selectedMenu?.label}${selectedKind?.let { "  ($it)" } ?: ""}"
                         },
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (light) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     )
