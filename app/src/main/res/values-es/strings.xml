@@ -3596,6 +3596,7 @@
     <string name="container_config_default_mode_notice">Este juego usa los ajustes predeterminados de esta categoría. Si cambias los ajustes predeterminados, también cambian aquí.</string>
     <string name="container_config_switch_to_custom">Cambiar a personalizado</string>
     <string name="container_config_custom_mode_notice">Esta categoría tiene ajustes propios para este juego.</string>
+    <string name="container_config_known_config_notice">Se aplicó una configuración conocida para este juego a esta categoría, por eso tiene ajustes propios.</string>
     <string name="container_config_use_defaults">Usar predeterminados</string>
     <string name="always_use_latest_version">Usar siempre la más reciente</string>
     <string name="always_use_latest_version_description">Sigue la versión más reciente de la familia elegida. Una versión más nueva se descarga en el siguiente inicio.</string>

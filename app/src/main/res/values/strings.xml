@@ -3724,6 +3724,7 @@
     <string name="container_config_default_mode_notice">This game uses the default settings for this category. Changing the default settings changes it here too.</string>
     <string name="container_config_switch_to_custom">Switch to custom</string>
     <string name="container_config_custom_mode_notice">This category has its own settings for this game.</string>
+    <string name="container_config_known_config_notice">A known config for this game was applied to this category, so it has its own settings.</string>
     <string name="container_config_use_defaults">Use defaults</string>
     <string name="always_use_latest_version">Always use latest</string>
     <string name="always_use_latest_version_description">Follows the newest version of the chosen family. A newer version downloads at the next launch.</string>

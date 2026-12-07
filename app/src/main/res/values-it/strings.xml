@@ -3589,6 +3589,7 @@
     <string name="container_config_default_mode_notice">Questo gioco usa le impostazioni predefinite di questa categoria. Se cambi le impostazioni predefinite, cambiano anche qui.</string>
     <string name="container_config_switch_to_custom">Passa a personalizzato</string>
     <string name="container_config_custom_mode_notice">Questa categoria ha impostazioni proprie per questo gioco.</string>
+    <string name="container_config_known_config_notice">A questa categoria è stata applicata una config nota per questo gioco, quindi ha impostazioni proprie.</string>
     <string name="container_config_use_defaults">Usa predefinite</string>
     <string name="always_use_latest_version">Usa sempre la più recente</string>
     <string name="always_use_latest_version_description">Segue la versione più recente della famiglia scelta. Una versione più nuova viene scaricata al prossimo avvio.</string>

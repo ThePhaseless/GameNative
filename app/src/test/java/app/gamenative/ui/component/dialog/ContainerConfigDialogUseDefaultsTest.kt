@@ -63,6 +63,19 @@ class ContainerConfigDialogUseDefaultsTest {
         compose.onNodeWithText("Game*").assertIsDisplayed()
     }
 
+    @Test fun knownConfigTextShowsUntilUseDefaults() {
+        val known = app.getString(R.string.container_config_known_config_notice)
+        val custom = app.getString(R.string.container_config_custom_mode_notice)
+        open(ContainerData(language = "japanese", defaultCategories = "", knownConfigCategories = "general"))
+        compose.onNodeWithText(known).assertIsDisplayed()
+        compose.onNodeWithText(custom).assertDoesNotExist()
+        useDefaults()
+        compose.onNodeWithText(app.getString(R.string.container_config_switch_to_custom)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(custom).assertIsDisplayed()
+        compose.onNodeWithText(known).assertDoesNotExist()
+    }
+
     @Test fun wineTabStaysOpenAndShowsTheDefaults() {
         open(ContainerData(mouseWarpOverride = "force", defaultCategories = ""))
         compose.onNodeWithText(app.getString(R.string.container_config_tab_wine)).performScrollTo().performClick()

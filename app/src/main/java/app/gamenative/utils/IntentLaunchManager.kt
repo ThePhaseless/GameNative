@@ -382,6 +382,7 @@ object IntentLaunchManager {
             ).fold(base.latestVersions) { latest, key -> LatestVersions.with(latest, key, null) },
             dxwrapperAuto = base.dxwrapperAuto,
             dxwrapperAutoPick = base.dxwrapperAutoPick,
+            knownConfigCategories = base.knownConfigCategories,
         )
     }
 }

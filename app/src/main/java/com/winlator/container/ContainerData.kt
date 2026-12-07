@@ -145,6 +145,8 @@ data class ContainerData(
     val dxwrapperAuto: Boolean = false,
     /** The wrapper Auto gives this game ("" = unknown, DXVK). Game-specific, never copied from the defaults. */
     val dxwrapperAutoPick: String = "",
+    /** Categories a known config changed: ConfigCategory keys joined by ","; the container keeps only the custom ones. */
+    val knownConfigCategories: String = "",
 ) {
     companion object {
         val Saver = mapSaver(
@@ -244,6 +246,7 @@ data class ContainerData(
                     "latestVersions" to state.latestVersions,
                     "dxwrapperAuto" to state.dxwrapperAuto,
                     "dxwrapperAutoPick" to state.dxwrapperAutoPick,
+                    "knownConfigCategories" to state.knownConfigCategories,
                 )
             },
             restore = { savedMap ->
@@ -349,6 +352,7 @@ data class ContainerData(
                     latestVersions = (savedMap["latestVersions"] as? String) ?: "",
                     dxwrapperAuto = (savedMap["dxwrapperAuto"] as? Boolean) ?: false,
                     dxwrapperAutoPick = (savedMap["dxwrapperAutoPick"] as? String) ?: "",
+                    knownConfigCategories = (savedMap["knownConfigCategories"] as? String) ?: "",
                 )
             },
         )

@@ -291,7 +291,9 @@ object DefaultSettings {
     /** [category] reset to the defaults and flagged, under the overlay's variant and arch rules. */
     fun useDefaults(data: ContainerData, category: ConfigCategory, defaults: ContainerData): ContainerData {
         val set = parse(data.defaultCategories) + category
-        return overlay(data.copy(defaultCategories = format(set)), set, setOf(category), defaults)
+        // back in default mode: the known config no longer explains this category
+        val flagged = data.copy(defaultCategories = format(set), knownConfigCategories = format(parse(data.knownConfigCategories) - category))
+        return overlay(flagged, set, setOf(category), defaults)
     }
 
     fun toCustom(data: ContainerData, category: ConfigCategory): ContainerData =

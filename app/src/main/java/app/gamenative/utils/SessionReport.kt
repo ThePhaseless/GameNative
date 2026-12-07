@@ -135,7 +135,7 @@ object SessionReport {
     )
 
     private val CONFIG_DIFF_IGNORED_EXTRA = setOf(
-        "configMatchedDeviceId", "configMatchedGpu",
+        "configMatchedDeviceId", "configMatchedGpu", "knownConfigCategories",
         "appliedWineVersion", "appliedContainerVariant", "lastInstalledMainWrapper", "box64Version", "fexcoreVersion",
         "appVersion", "imgVersion", "openal_dlls", "xaudioDllsExtracted", "config_changed", "wineprefixNeedsUpdate",
         "dxwrapper", "wincomponents", "audioDriver", "graphicsDriver", "graphicsDriverAdreno", "desktopTheme",

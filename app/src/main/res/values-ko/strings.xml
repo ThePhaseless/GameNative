@@ -3567,6 +3567,7 @@
     <string name="container_config_default_mode_notice">이 게임은 이 카테고리의 기본 설정을 사용합니다. 기본 설정을 바꾸면 여기에도 적용됩니다.</string>
     <string name="container_config_switch_to_custom">사용자 지정으로 전환</string>
     <string name="container_config_custom_mode_notice">이 카테고리에는 이 게임만의 설정이 있습니다.</string>
+    <string name="container_config_known_config_notice">이 게임의 알려진 설정이 이 카테고리에 적용되어 이 게임만의 설정이 있습니다.</string>
     <string name="container_config_use_defaults">기본값 사용</string>
     <string name="always_use_latest_version">항상 최신 버전 사용</string>
     <string name="always_use_latest_version_description">선택한 계열의 최신 버전을 따릅니다. 더 새로운 버전은 다음 실행 때 다운로드됩니다.</string>

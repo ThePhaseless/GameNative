@@ -65,6 +65,7 @@ object ContainerUtils {
     const val EXTRA_LATEST_VERSIONS = "latestVersions"
     const val EXTRA_DXWRAPPER_AUTO = "dxwrapperAuto"
     const val EXTRA_DXWRAPPER_AUTO_PICK = "dxwrapperAutoPick"
+    const val EXTRA_KNOWN_CONFIG_CATEGORIES = "knownConfigCategories"
 
     val wrapperDriverDefaults: List<String> =
         listOf(
@@ -515,6 +516,7 @@ object ContainerUtils {
             windowsVrEnabled = container.getExtra("windowsVrEnabled", "false").toBoolean(),
             openCompositeEnabled = container.getExtra("windowsVrOpenCompositeEnabled", "false").toBoolean(),
             latestVersions = container.getExtra(EXTRA_LATEST_VERSIONS, ""),
+            knownConfigCategories = container.getExtra(EXTRA_KNOWN_CONFIG_CATEGORIES, ""),
         )
 
         // html5 has no default mode: no flags, no defaults read
@@ -552,6 +554,9 @@ object ContainerUtils {
         container.putExtra(EXTRA_DXWRAPPER_AUTO, if (data.dxwrapperAuto) "1" else "0")
         // write-once: a ContainerData built from the defaults can never wipe the game's pick
         if (!hasExtra(container, EXTRA_DXWRAPPER_AUTO_PICK)) container.putExtra(EXTRA_DXWRAPPER_AUTO_PICK, data.dxwrapperAutoPick)
+        // a category back in default mode loses the record for good; null removes the extra
+        val known = DefaultSettings.parse(data.knownConfigCategories) - DefaultSettings.parse(data.defaultCategories)
+        container.putExtra(EXTRA_KNOWN_CONFIG_CATEGORIES, DefaultSettings.format(known).ifEmpty { null })
     }
 
     private val defaultModeMigrationLock = Any()
@@ -646,8 +651,7 @@ object ContainerUtils {
         val rawAfter = toContainerData(container, followDefaults = false)
         val after = DefaultSettings.normalized(rawAfter)
         val set = DefaultSettings.parse(after.defaultCategories)
-        // both sides through copy: it rewrites config strings, so a bare comparison with [after] would always differ
-        val changed = set.filter { it.copy(before, after) != it.copy(after, after) }
+        val changed = changedCategories(before, after, set)
         val latest = withoutChangedVersions(before, after)
         // the Auto marker also drops when Graphics is already custom, where [changed] is empty
         if (changed.isEmpty() && latest == after.latestVersions && after.dxwrapperAuto == rawAfter.dxwrapperAuto) return
@@ -655,6 +659,13 @@ object ContainerUtils {
         container.putExtra(EXTRA_LATEST_VERSIONS, latest)
         container.saveData()
     }
+
+    // both sides through copy: it rewrites config strings, so a bare comparison with [after] would always differ
+    private fun changedCategories(
+        before: ContainerData,
+        after: ContainerData,
+        among: Collection<ConfigCategory> = ConfigCategory.entries,
+    ): List<ConfigCategory> = among.filter { it.copy(before, after) != it.copy(after, after) }
 
     /**
      * [after]'s "always use latest" map without the pickers whose stored version differs from [before]:
@@ -847,6 +858,19 @@ object ContainerUtils {
      */
     private fun isHtml5Variant(variant: String): Boolean =
         variant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)
+
+    /**
+     * [applyBestConfigMapToContainerData] for a known config: also records the categories it changed, so their
+     * custom-mode banner names the known config as the cause. [putDefaultModeExtras] keeps only the custom ones.
+     */
+    fun applyKnownConfigToContainerData(containerData: ContainerData, knownConfig: Map<String, Any?>): ContainerData {
+        val after = applyBestConfigMapToContainerData(containerData, knownConfig)
+        // normalized, as applyToContainer judges: a wrapper the config sets while Auto is on drops the marker
+        val changed = changedCategories(DefaultSettings.normalized(containerData), DefaultSettings.normalized(after))
+        return after.copy(
+            knownConfigCategories = DefaultSettings.format(DefaultSettings.parse(containerData.knownConfigCategories) + changed),
+        )
+    }
 
     fun applyBestConfigMapToContainerData(containerData: ContainerData, bestConfigMap: Map<String, Any?>): ContainerData {
         var updatedData = containerData
@@ -1487,7 +1511,7 @@ object ContainerUtils {
 
         // Apply best config map to containerData if available (full validated config on first run when components exist)
         containerData = if (bestConfigMap != null && bestConfigMap.isNotEmpty()) {
-            applyBestConfigMapToContainerData(containerData, bestConfigMap)
+            applyKnownConfigToContainerData(containerData, bestConfigMap)
         } else {
             containerData
         }

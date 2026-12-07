@@ -131,6 +131,7 @@ class ContainerUtilsDefaultModeTest {
             latestVersions = "dxvk=:gplasync",
             dxwrapperAuto = true,
             dxwrapperAutoPick = "vkd3d",
+            knownConfigCategories = "graphics",
         )
         val saved = with(ContainerData.Saver) { SaverScope { true }.save(data) }!!
         val restored = ContainerData.Saver.restore(saved)!!
@@ -139,6 +140,7 @@ class ContainerUtilsDefaultModeTest {
         assertEquals("dxvk=:gplasync", restored.latestVersions)
         assertTrue(restored.dxwrapperAuto)
         assertEquals("vkd3d", restored.dxwrapperAutoPick)
+        assertEquals("graphics", restored.knownConfigCategories)
     }
 
     // ---- the container extras ----
@@ -481,6 +483,59 @@ class ContainerUtilsDefaultModeTest {
         val read = ContainerUtils.toContainerData(container)
         assertEquals("1.10.3", KeyValueSet(read.dxwrapperConfig).get("version"))
         assertFalse(ConfigCategory.GRAPHICS in categories(read))
+    }
+
+    private fun known(c: Container): String = ContainerUtils.toContainerData(c).knownConfigCategories
+
+    /** A default container with a known config applied that changes only Advanced's startup selection. */
+    private fun knownConfigContainer(tweak: (ContainerData) -> ContainerData = { it }): Container = defaultContainer().also { c ->
+        val data = ContainerUtils.toContainerData(c)
+        val other = (data.startupSelection.toInt() + 1) % 3
+        write(c, tweak(ContainerUtils.applyKnownConfigToContainerData(data, mapOf("startupSelection" to other))))
+    }
+
+    @Test
+    fun knownConfig_recordsTheCategoriesItChanged() {
+        val c = knownConfigContainer()
+
+        assertEquals("advanced", known(c))
+        assertFalse(ConfigCategory.ADVANCED in categories(ContainerUtils.toContainerData(c)))
+    }
+
+    @Test
+    fun knownConfig_recordIsClearedWhenTheCategoryFollowsTheDefaultsAgain() {
+        val c = knownConfigContainer()
+        write(c, DefaultSettings.useDefaults(ContainerUtils.toContainerData(c), ConfigCategory.ADVANCED, ContainerUtils.getDefaultContainerData()))
+
+        assertFalse(hasExtra(c, ContainerUtils.EXTRA_KNOWN_CONFIG_CATEGORIES))
+        assertEquals("", known(c))
+    }
+
+    @Test
+    fun knownConfig_recordSurvivesAHandEditAndAPlainConfigApply() {
+        val c = knownConfigContainer()
+        val data = ContainerUtils.toContainerData(c)
+        write(c, data.copy(cpuList = if (data.cpuList == "0") "1" else "0"))
+        val third = (ContainerUtils.toContainerData(c).startupSelection.toInt() + 1) % 3
+        write(c, ContainerUtils.applyBestConfigMapToContainerData(ContainerUtils.toContainerData(c), mapOf("startupSelection" to third)))
+
+        assertEquals("advanced", known(c))
+    }
+
+    @Test
+    fun knownConfig_aTweakAfterTheConfigIsNotCredited() {
+        // as the Samsung tweak in createNewContainer
+        val c = knownConfigContainer { it.copy(envVars = (it.envVars + " FD_DEV_FEATURES=x").trim()) }
+
+        assertEquals("advanced", known(c))
+        assertFalse(ConfigCategory.ENVIRONMENT in categories(ContainerUtils.toContainerData(c)))
+    }
+
+    @Test
+    fun mergeConfigurations_keepsTheKnownConfigRecord() {
+        val merged = IntentLaunchManager.mergeConfigurations(ContainerData(knownConfigCategories = "graphics"), ContainerData(language = "japanese"))
+
+        assertEquals("graphics", merged.knownConfigCategories)
     }
 
     @Test

@@ -48,7 +48,11 @@ fun DefaultModeBanner(state: ContainerConfigState, category: ConfigCategory, def
         Column(modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
             Text(
                 text = stringResource(
-                    if (locked) R.string.container_config_default_mode_notice else R.string.container_config_custom_mode_notice,
+                    when {
+                        locked -> R.string.container_config_default_mode_notice
+                        category in DefaultSettings.parse(config.knownConfigCategories) -> R.string.container_config_known_config_notice
+                        else -> R.string.container_config_custom_mode_notice
+                    },
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )

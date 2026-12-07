@@ -3578,6 +3578,7 @@
     <string name="container_config_default_mode_notice">此遊戲在這個類別中使用預設設定。變更預設設定後，這裡也會跟著變更。</string>
     <string name="container_config_switch_to_custom">切換為自訂</string>
     <string name="container_config_custom_mode_notice">這個類別對此遊戲使用獨立的設定。</string>
+    <string name="container_config_known_config_notice">此遊戲的已知配置已套用到這個類別，因此這個類別使用獨立的設定。</string>
     <string name="container_config_use_defaults">使用預設設定</string>
     <string name="always_use_latest_version">一律使用最新版本</string>
     <string name="always_use_latest_version_description">跟隨所選系列的最新版本。有較新的版本時，會在下次啟動時下載。</string>

@@ -3638,6 +3638,7 @@
     <string name="container_config_default_mode_notice">このゲームは、このカテゴリのデフォルト設定を使用しています。デフォルト設定を変更すると、ここにも反映されます。</string>
     <string name="container_config_switch_to_custom">カスタムに切り替え</string>
     <string name="container_config_custom_mode_notice">このカテゴリには、このゲーム専用の設定があります。</string>
+    <string name="container_config_known_config_notice">このゲームの既知の構成がこのカテゴリに適用されたため、このゲーム専用の設定があります。</string>
     <string name="container_config_use_defaults">デフォルトを使用</string>
     <string name="always_use_latest_version">常に最新を使用</string>
     <string name="always_use_latest_version_description">選択したファミリーの最新バージョンに追従します。新しいバージョンは次回の起動時にダウンロードされます。</string>

@@ -1185,7 +1185,7 @@ abstract class BaseAppScreen {
                             if (!forced.isNullOrEmpty()) {
                                 val c = ContainerUtils.getOrCreateContainer(context, appId)
                                 val cd = ContainerUtils.toContainerData(c)
-                                val updated = ContainerUtils.applyBestConfigMapToContainerData(cd, forced)
+                                val updated = ContainerUtils.applyKnownConfigToContainerData(cd, forced)
                                 ContainerUtils.applyToContainer(context, c, updated)
                                 SessionReport.markConfigApplied(c, "known", bestConfig.toMatch())
                                 SnackbarManager.show(context.getString(R.string.best_config_applied_with_defaults))
@@ -1201,7 +1201,7 @@ abstract class BaseAppScreen {
             } else if (parsedConfig.isNotEmpty()) {
                 val container = ContainerUtils.getOrCreateContainer(context, appId)
                 val currentData = ContainerUtils.toContainerData(container)
-                val updatedData = ContainerUtils.applyBestConfigMapToContainerData(
+                val updatedData = ContainerUtils.applyKnownConfigToContainerData(
                     currentData,
                     parsedConfig,
                 )

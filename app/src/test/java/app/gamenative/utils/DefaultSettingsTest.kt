@@ -279,4 +279,11 @@ class DefaultSettingsTest {
         assertEquals("", DefaultSettings.migratedDxAutoPick("dxvk"))
         assertEquals("vkd3d", DefaultSettings.migratedDxAutoPick("vkd3d"))
     }
+
+    @Test
+    fun useDefaults_dropsTheKnownConfigRecordOfThatCategory() {
+        val game = defaults.copy(defaultCategories = "", knownConfigCategories = "general,advanced")
+
+        assertEquals("general", DefaultSettings.useDefaults(game, ConfigCategory.ADVANCED, defaults).knownConfigCategories)
+    }
 }

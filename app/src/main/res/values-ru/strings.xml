@@ -3567,6 +3567,7 @@ https://gamenative.app
     <string name="container_config_default_mode_notice">Эта игра использует настройки по умолчанию для этой категории. Изменение настроек по умолчанию меняет их и здесь.</string>
     <string name="container_config_switch_to_custom">Переключить на свои</string>
     <string name="container_config_custom_mode_notice">У этой категории свои настройки для этой игры.</string>
+    <string name="container_config_known_config_notice">К этой категории применена известная конфигурация для этой игры, поэтому у неё свои настройки.</string>
     <string name="container_config_use_defaults">Использовать по умолчанию</string>
     <string name="always_use_latest_version">Всегда использовать новейшую</string>
     <string name="always_use_latest_version_description">Следует за новейшей версией выбранного семейства. Более новая версия загружается при следующем запуске.</string>
