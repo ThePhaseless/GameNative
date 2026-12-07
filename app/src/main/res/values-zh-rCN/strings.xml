@@ -3586,7 +3586,7 @@
     <string name="neuralscale_status_idle">空闲</string>
     <string name="container_config_default_mode_notice">此游戏在该类别中使用默认设置。更改默认设置后，这里也会随之更改。</string>
     <string name="container_config_switch_to_custom">切换为自定义</string>
-    <string name="container_config_custom_mode_notice">该类别对此游戏使用单独的设置。“使用默认设置”会保存此游戏的设置并关闭窗口。</string>
+    <string name="container_config_custom_mode_notice">该类别对此游戏使用单独的设置。</string>
     <string name="container_config_use_defaults">使用默认设置</string>
     <string name="always_use_latest_version">始终使用最新版本</string>
     <string name="always_use_latest_version_description">跟随所选系列的最新版本。有更新的版本时，会在下次启动时下载。</string>

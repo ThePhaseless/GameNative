@@ -3627,7 +3627,7 @@
     <string name="neuralscale_status_idle">Inactiv</string>
     <string name="container_config_default_mode_notice">Acest joc folosește setările implicite pentru această categorie. Dacă schimbi setările implicite, se schimbă și aici.</string>
     <string name="container_config_switch_to_custom">Treci la personalizat</string>
-    <string name="container_config_custom_mode_notice">Această categorie are setări proprii pentru acest joc. „Folosește valorile implicite” salvează setările acestui joc și închide fereastra.</string>
+    <string name="container_config_custom_mode_notice">Această categorie are setări proprii pentru acest joc.</string>
     <string name="container_config_use_defaults">Folosește valorile implicite</string>
     <string name="always_use_latest_version">Folosește mereu cea mai nouă</string>
     <string name="always_use_latest_version_description">Urmărește cea mai nouă versiune din familia aleasă. O versiune mai nouă se descarcă la următoarea lansare.</string>

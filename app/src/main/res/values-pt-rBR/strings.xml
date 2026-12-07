@@ -3467,7 +3467,7 @@
     <string name="neuralscale_status_idle">Ocioso</string>
     <string name="container_config_default_mode_notice">Este jogo usa as configurações padrão desta categoria. Alterar as configurações padrão também as altera aqui.</string>
     <string name="container_config_switch_to_custom">Mudar para personalizado</string>
-    <string name="container_config_custom_mode_notice">Esta categoria tem configurações próprias para este jogo. “Usar padrões” salva as configurações deste jogo e fecha a janela.</string>
+    <string name="container_config_custom_mode_notice">Esta categoria tem configurações próprias para este jogo.</string>
     <string name="container_config_use_defaults">Usar padrões</string>
     <string name="always_use_latest_version">Sempre usar a mais recente</string>
     <string name="always_use_latest_version_description">Acompanha a versão mais recente da família escolhida. Uma versão mais nova é baixada na próxima inicialização.</string>

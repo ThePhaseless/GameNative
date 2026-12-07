@@ -7,7 +7,9 @@ import app.gamenative.utils.ManifestComponentHelper
 import app.gamenative.utils.ManifestEntry
 import com.winlator.box86_64.Box86_64Preset
 import com.winlator.contents.ContentProfile
+import com.winlator.container.Container
 import com.winlator.container.ContainerData
+import com.winlator.core.StringUtils
 import com.winlator.fexcore.FEXCorePreset
 
 /**
@@ -141,4 +143,34 @@ class ContainerConfigState(
     val applyScreenSizeToConfig: () -> Unit,
     val vkd3dForcedVersion: () -> String,
     val currentDxvkContext: () -> ManifestComponentHelper.DxvkContext,
-)
+) {
+    /**
+     * Puts [data] into the open dialog. Most rows read the config or follow it through the dialog body's effects;
+     * these pickers hold an index the body seeds once from the config it opened with (ContainerConfigDialog.kt),
+     * so they are seeded again here the same way. A new seeded picker in the body needs a line here too.
+     */
+    fun show(data: ContainerData) {
+        fun List<String>.indexOfId(id: String) = indexOfFirst { StringUtils.parseIdentifier(it) == id }.coerceAtLeast(0)
+        graphicsDriverIndex.intValue = graphicsDrivers.value.indexOfId(data.graphicsDriver)
+        // getVersionsForDriver reads graphicsDriverIndex: set after it
+        graphicsDriverVersionIndex.intValue =
+            if (data.graphicsDriverVersion.isEmpty()) 0
+            else getVersionsForDriver().indexOf(data.graphicsDriverVersion).coerceAtLeast(0)
+        dxWrapperIndex.intValue = dxWrappers.indexOfId(data.dxwrapper)
+        displayRendererIndex.intValue = displayRenderers.indexOfId(data.displayRenderer)
+        val emulator = data.emulator.ifEmpty { Container.DEFAULT_EMULATOR }
+        emulator32Index.intValue = emulatorEntries.indexOfFirst { it.equals(emulator, true) }.coerceAtLeast(0)
+        gpuNameIndex.intValue = gpuCards.values.indexOfFirst { it.deviceId == data.videoPciDeviceID }.coerceAtLeast(0)
+        renderingModeIndex.intValue = renderingModes.indexOfFirst { it.lowercase() == data.offScreenRenderingMode }.coerceAtLeast(0)
+        videoMemIndex.intValue = videoMemSizes.indexOfFirst { StringUtils.parseNumber(it) == data.videoMemorySize }.coerceAtLeast(0)
+        mouseWarpIndex.intValue = mouseWarps.indexOfFirst { it.lowercase() == data.mouseWarpOverride }.coerceAtLeast(0)
+        externalDisplayModeIndex.intValue = when (data.externalDisplayMode.lowercase()) {
+            Container.EXTERNAL_DISPLAY_MODE_TOUCHPAD -> 1
+            Container.EXTERNAL_DISPLAY_MODE_KEYBOARD -> 2
+            Container.EXTERNAL_DISPLAY_MODE_HYBRID -> 3
+            else -> 0
+        }
+        languageIndex.intValue = languages.indexOf(data.language.lowercase()).let { if (it >= 0) it else languages.indexOf("english") }
+        config.value = data
+    }
+}

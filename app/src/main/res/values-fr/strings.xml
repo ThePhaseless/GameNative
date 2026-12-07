@@ -3597,7 +3597,7 @@
     <string name="neuralscale_status_idle">Inactif</string>
     <string name="container_config_default_mode_notice">Ce jeu utilise les paramètres par défaut de cette catégorie. Si vous modifiez les paramètres par défaut, ils changent ici aussi.</string>
     <string name="container_config_switch_to_custom">Passer en personnalisé</string>
-    <string name="container_config_custom_mode_notice">Cette catégorie a ses propres paramètres pour ce jeu. « Utiliser les valeurs par défaut » enregistre les paramètres de ce jeu et ferme la fenêtre.</string>
+    <string name="container_config_custom_mode_notice">Cette catégorie a ses propres paramètres pour ce jeu.</string>
     <string name="container_config_use_defaults">Utiliser les valeurs par défaut</string>
     <string name="always_use_latest_version">Toujours utiliser la plus récente</string>
     <string name="always_use_latest_version_description">Suit la version la plus récente de la famille choisie. Une version plus récente est téléchargée au prochain lancement.</string>

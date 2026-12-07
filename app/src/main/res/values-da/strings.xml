@@ -3467,7 +3467,7 @@
     <string name="neuralscale_status_idle">Inaktiv</string>
     <string name="container_config_default_mode_notice">Dette spil bruger standardindstillingerne for denne kategori. Ændrer du standardindstillingerne, ændres de også her.</string>
     <string name="container_config_switch_to_custom">Skift til tilpasset</string>
-    <string name="container_config_custom_mode_notice">Denne kategori har sine egne indstillinger for dette spil. Knappen “Brug standard” gemmer spillets indstillinger og lukker vinduet.</string>
+    <string name="container_config_custom_mode_notice">Denne kategori har sine egne indstillinger for dette spil.</string>
     <string name="container_config_use_defaults">Brug standard</string>
     <string name="always_use_latest_version">Brug altid den nyeste</string>
     <string name="always_use_latest_version_description">Følger den nyeste version i den valgte familie. En nyere version downloades ved næste start.</string>

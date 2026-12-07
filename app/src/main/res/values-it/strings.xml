@@ -3588,7 +3588,7 @@
     <string name="neuralscale_status_idle">Inattivo</string>
     <string name="container_config_default_mode_notice">Questo gioco usa le impostazioni predefinite di questa categoria. Se cambi le impostazioni predefinite, cambiano anche qui.</string>
     <string name="container_config_switch_to_custom">Passa a personalizzato</string>
-    <string name="container_config_custom_mode_notice">Questa categoria ha impostazioni proprie per questo gioco. «Usa predefinite» salva le impostazioni di questo gioco e chiude la finestra.</string>
+    <string name="container_config_custom_mode_notice">Questa categoria ha impostazioni proprie per questo gioco.</string>
     <string name="container_config_use_defaults">Usa predefinite</string>
     <string name="always_use_latest_version">Usa sempre la più recente</string>
     <string name="always_use_latest_version_description">Segue la versione più recente della famiglia scelta. Una versione più nuova viene scaricata al prossimo avvio.</string>

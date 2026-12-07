@@ -414,7 +414,8 @@ private const val CONFIG_TAB_COUNT = 9
 
 /**
  * The container config dialog. A game's dialog ([default] false) saves its default-mode categories with the
- * current defaults; "Use defaults" on a tab saves the dialog with that category reset (see [LocalUseDefaults]).
+ * current defaults; "Use defaults" on a tab resets that category in the open dialog (see [LocalUseDefaults]),
+ * and Save persists it.
  */
 @Composable
 fun ContainerConfigDialog(
@@ -430,11 +431,11 @@ fun ContainerConfigDialog(
     // the defaults are read only on a click, never during composition
     // none for a game opened as html5: its save goes through html5.onSave (opt-in gate, save mirror on a
     // runtime flip), which the plain onSave below skips. After a switch to wine is saved, the button is back.
-    val useDefaults: ((ConfigCategory, ContainerData) -> Unit)? =
+    val useDefaults: ((ConfigCategory, ContainerData) -> ContainerData)? =
         if (default || initialConfig.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) null else { category, config ->
             val defaults = ContainerUtils.getDefaultContainerData()
-            // like Save: the other default-mode categories are saved with the defaults too
-            onSave(DefaultSettings.withDefaults(DefaultSettings.useDefaults(config, category, defaults), defaults))
+            // like Save: the other default-mode categories take the defaults too, so the dialog shows what Save writes
+            DefaultSettings.withDefaults(DefaultSettings.useDefaults(config, category, defaults), defaults)
         }
     CompositionLocalProvider(LocalUseDefaults provides useDefaults) {
         ContainerConfigDialogContent(

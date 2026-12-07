@@ -25,8 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -186,18 +184,14 @@ fun GeneralTabContent(
     DefaultModeBanner(state, ConfigCategory.GENERAL, default)
     SettingsGroup(enabled = !locked) {
         run {
-            val variantIndex = rememberSaveable {
-                mutableIntStateOf(
-                    state.containerVariants.indexOfFirst { it.equals(config.containerVariant, true) }.coerceAtLeast(0)
-                )
-            }
+            // derived from the config: "Use defaults" can change the variant while the dialog is open
+            val variantIndex = state.containerVariants.indexOfFirst { it.equals(config.containerVariant, true) }.coerceAtLeast(0)
             SettingsListDropdown(
                 colors = settingsTileColors(),
                 title = { Text(text = stringResource(R.string.container_variant)) },
-                value = variantIndex.value,
+                value = variantIndex,
                 items = state.containerVariants,
                 onItemSelected = { idx ->
-                    variantIndex.value = idx
                     val newVariant = state.containerVariants[idx]
                     if (newVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)) {
                         // leave wine fields alone so flipping back restores the working state. the save gate

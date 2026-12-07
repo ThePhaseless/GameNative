@@ -3651,7 +3651,7 @@
     <string name="neuralscale_status_idle">Простій</string>
     <string name="container_config_default_mode_notice">Ця гра використовує типові налаштування для цієї категорії. Зміна типових налаштувань змінює їх і тут.</string>
     <string name="container_config_switch_to_custom">Перейти на власні</string>
-    <string name="container_config_custom_mode_notice">Ця категорія має власні налаштування для цієї гри. «Використати типові» зберігає налаштування цієї гри й закриває вікно.</string>
+    <string name="container_config_custom_mode_notice">Ця категорія має власні налаштування для цієї гри.</string>
     <string name="container_config_use_defaults">Використати типові</string>
     <string name="always_use_latest_version">Завжди використовувати найновішу</string>
     <string name="always_use_latest_version_description">Стежить за найновішою версією вибраного сімейства. Новіша версія завантажується під час наступного запуску.</string>

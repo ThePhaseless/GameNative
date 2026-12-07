@@ -24,11 +24,12 @@ import com.winlator.container.Container
 import com.winlator.container.ContainerData
 
 /**
- * "Use defaults" of a game's config dialog: saves the dialog with that category reset to the defaults.
- * Null in the defaults dialog and for a game opened as html5, which have no default mode. Provided by
- * ContainerConfigDialog, so the dialog body (at the dex verifier's register limit) needs no extra local.
+ * "Use defaults" of a game's config dialog: gives the config with that category reset to the defaults (and
+ * flagged); the dialog shows it, and only Save persists it. Null in the defaults dialog and for a game opened
+ * as html5, which have no default mode. Provided by ContainerConfigDialog, so the dialog body (at the dex
+ * verifier's register limit) needs no extra local.
  */
-val LocalUseDefaults = compositionLocalOf<((ConfigCategory, ContainerData) -> Unit)?> { null }
+val LocalUseDefaults = compositionLocalOf<((ConfigCategory, ContainerData) -> ContainerData)?> { null }
 
 /** Says whether [category] follows the defaults for this game, with the button that switches mode. */
 @Composable
@@ -58,7 +59,7 @@ fun DefaultModeBanner(state: ContainerConfigState, category: ConfigCategory, def
                     if (locked) {
                         state.config.value = DefaultSettings.toCustom(state.config.value, category)
                     } else {
-                        useDefaults(category, state.config.value)
+                        state.show(useDefaults(category, state.config.value))
                     }
                 },
                 interactionSource = interaction,

@@ -3537,7 +3537,7 @@
     <string name="neuralscale_status_idle">Leerlauf</string>
     <string name="container_config_default_mode_notice">Dieses Spiel verwendet die Standardeinstellungen für diese Kategorie. Änderungen an den Standardeinstellungen gelten auch hier.</string>
     <string name="container_config_switch_to_custom">Zu Benutzerdefiniert wechseln</string>
-    <string name="container_config_custom_mode_notice">Diese Kategorie hat für dieses Spiel eigene Einstellungen. „Standard verwenden“ speichert die Einstellungen dieses Spiels und schließt das Fenster.</string>
+    <string name="container_config_custom_mode_notice">Diese Kategorie hat für dieses Spiel eigene Einstellungen.</string>
     <string name="container_config_use_defaults">Standard verwenden</string>
     <string name="always_use_latest_version">Immer die neueste verwenden</string>
     <string name="always_use_latest_version_description">Folgt der neuesten Version der gewählten Familie. Eine neuere Version wird beim nächsten Start heruntergeladen.</string>

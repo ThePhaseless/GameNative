@@ -3456,7 +3456,7 @@
     <string name="neuralscale_status_idle">Boşta</string>
     <string name="container_config_default_mode_notice">Bu oyun, bu kategori için varsayılan ayarları kullanıyor. Varsayılan ayarları değiştirirseniz burada da değişir.</string>
     <string name="container_config_switch_to_custom">Özel ayarlara geç</string>
-    <string name="container_config_custom_mode_notice">Bu kategorinin bu oyun için kendi ayarları var. “Varsayılanları kullan” bu oyunun ayarlarını kaydeder ve pencereyi kapatır.</string>
+    <string name="container_config_custom_mode_notice">Bu kategorinin bu oyun için kendi ayarları var.</string>
     <string name="container_config_use_defaults">Varsayılanları kullan</string>
     <string name="always_use_latest_version">Her zaman en yenisini kullan</string>
     <string name="always_use_latest_version_description">Seçilen ailenin en yeni sürümünü izler. Daha yeni bir sürüm bir sonraki başlatmada indirilir.</string>

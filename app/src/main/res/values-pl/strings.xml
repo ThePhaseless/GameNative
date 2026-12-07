@@ -3653,7 +3653,7 @@
     <string name="neuralscale_status_idle">Bezczynny</string>
     <string name="container_config_default_mode_notice">Ta gra używa ustawień domyślnych tej kategorii. Zmiana ustawień domyślnych zmienia je także tutaj.</string>
     <string name="container_config_switch_to_custom">Przełącz na własne</string>
-    <string name="container_config_custom_mode_notice">Ta kategoria ma własne ustawienia dla tej gry. „Użyj domyślnych” zapisuje ustawienia tej gry i zamyka okno.</string>
+    <string name="container_config_custom_mode_notice">Ta kategoria ma własne ustawienia dla tej gry.</string>
     <string name="container_config_use_defaults">Użyj domyślnych</string>
     <string name="always_use_latest_version">Zawsze używaj najnowszej</string>
     <string name="always_use_latest_version_description">Podąża za najnowszą wersją wybranej rodziny. Nowsza wersja pobiera się przy następnym uruchomieniu.</string>
