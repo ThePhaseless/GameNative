@@ -65,6 +65,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         if (mouseMovementListener != null) mouseMovementListener.onMouseMovement(x, y);
     }
     private final float[] xform;
+    private int contentInsetLeft, contentInsetRight;
     private boolean simTouchScreen = false;
     private boolean continueClick = true;
     private Runnable simulatedTouchPressRunnable;
@@ -314,16 +315,24 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         updateXform(getWidth(), getHeight(), screenInfo.width, screenInfo.height);
     }
 
+    public void setContentInsets(int left, int right) {
+        if (left == contentInsetLeft && right == contentInsetRight) return;
+        contentInsetLeft = left;
+        contentInsetRight = right;
+        refreshTransform();
+    }
+
     private void updateXform(int outerWidth, int outerHeight, int innerWidth, int innerHeight) {
-        ViewTransformation viewTransformation = new ViewTransformation();
-        viewTransformation.update(outerWidth, outerHeight, innerWidth, innerHeight);
-        float invAspect = 1.0f / viewTransformation.aspect;
-        if (!this.xServer.getRenderer().isFullscreen()) {
-            XForm.makeTranslation(this.xform, -viewTransformation.viewOffsetX, -viewTransformation.viewOffsetY);
-            XForm.scale(this.xform, invAspect, invAspect);
-        } else {
-            XForm.makeScale(this.xform, invAspect, invAspect);
-        }
+        makeTouchXform(this.xform, outerWidth, outerHeight, innerWidth, innerHeight, contentInsetLeft, contentInsetRight, this.xServer.getRenderer().isFullscreen());
+    }
+
+    static void makeTouchXform(float[] xform, int outerWidth, int outerHeight, int innerWidth, int innerHeight, int insetLeft, int insetRight, boolean fullscreen) {
+        ViewTransformation vt = new ViewTransformation();
+        vt.update(Math.max(1, outerWidth - insetLeft - insetRight), outerHeight, innerWidth, innerHeight);
+        float invAspect = 1.0f / vt.aspect;
+        // the game view is padded by the insets, but touches arrive in this full-width view's coordinates
+        XForm.makeTranslation(xform, -(insetLeft + (fullscreen ? 0 : vt.viewOffsetX)), fullscreen ? 0 : -vt.viewOffsetY);
+        XForm.scale(xform, invAspect, invAspect);
     }
 
     private class Finger {
