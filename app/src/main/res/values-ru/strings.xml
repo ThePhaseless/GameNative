@@ -1188,7 +1188,7 @@ https://gamenative.app
     <string name="screen_aspect_ratio">Соотношение сторон</string>
     <string name="screen_aspect_phone_standard">Телефон (стандарт)</string>
     <string name="screen_aspect_phone_fullscreen">Телефон (весь экран)</string>
-    <string name="screen_aspect_phone_standard_note">Меняет только соотношение сторон, исключая полосу выреза под камеру. Изображение не сдвигается от камеры, поэтому камера всё ещё может закрывать часть края.</string>
+    <string name="screen_aspect_phone_standard_note">Исключает полосу выреза под камеру. В альбомной ориентации изображение также сдвигается в сторону от камеры, как бы ни был повёрнут телефон.</string>
     <string name="screen_size_custom">Своё</string>
     <string name="search">Поиск</string>
     <string name="search_placeholder">Поиск…</string>

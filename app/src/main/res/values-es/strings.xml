@@ -794,7 +794,7 @@
     <string name="screen_aspect_ratio">Relación de aspecto</string>
     <string name="screen_aspect_phone_standard">Teléfono (estándar)</string>
     <string name="screen_aspect_phone_fullscreen">Teléfono (pantalla completa)</string>
-    <string name="screen_aspect_phone_standard_note">Solo cambia la relación de aspecto para excluir la franja del recorte de la cámara. La imagen no se aleja de la cámara, así que la cámara aún puede tapar parte de un borde.</string>
+    <string name="screen_aspect_phone_standard_note">Excluye la franja del recorte de la cámara. En horizontal, la imagen también se desplaza hacia el lado opuesto a la cámara, sin importar hacia qué lado se gire el teléfono.</string>
     <string name="screen_size_custom">Personalizada</string>
     <string name="width">Ancho</string>
     <string name="height">Alto</string>

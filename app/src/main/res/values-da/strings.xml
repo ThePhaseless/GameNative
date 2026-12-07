@@ -585,7 +585,7 @@
     <string name="screen_aspect_ratio">Billedformat</string>
     <string name="screen_aspect_phone_standard">Telefon (standard)</string>
     <string name="screen_aspect_phone_fullscreen">Telefon (fuld skærm)</string>
-    <string name="screen_aspect_phone_standard_note">Ændrer kun billedformatet, så kameraudskæringens strimmel udelades. Billedet flyttes ikke væk fra kameraet, så kameraet kan stadig dække en del af en kant.</string>
+    <string name="screen_aspect_phone_standard_note">Udelader kameraudskæringens strimmel. I liggende format flyttes billedet også til siden væk fra kameraet, uanset hvilken vej telefonen vendes.</string>
     <string name="screen_size_custom">Brugerdefineret</string>
     <string name="width">Bredde</string>
     <string name="height">Højde</string>

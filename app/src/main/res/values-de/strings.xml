@@ -724,7 +724,7 @@
     <string name="screen_aspect_ratio">Seitenverhältnis</string>
     <string name="screen_aspect_phone_standard">Telefon (Standard)</string>
     <string name="screen_aspect_phone_fullscreen">Telefon (Vollbild)</string>
-    <string name="screen_aspect_phone_standard_note">Ändert nur das Seitenverhältnis, um den Streifen der Kameraaussparung auszulassen. Das Bild wird nicht von der Kamera weggeschoben, daher kann die Kamera einen Rand noch teilweise verdecken.</string>
+    <string name="screen_aspect_phone_standard_note">Lässt den Streifen der Kameraaussparung aus. Im Querformat wird das Bild außerdem auf die Seite weg von der Kamera verschoben, egal wie das Telefon gedreht ist.</string>
     <string name="screen_size_custom">Benutzerdefiniert</string>
     <string name="width">Breite</string>
     <string name="height">Höhe</string>

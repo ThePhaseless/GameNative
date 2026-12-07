@@ -740,7 +740,7 @@
     <string name="screen_aspect_ratio">宽高比</string>
     <string name="screen_aspect_phone_standard">手机（标准）</string>
     <string name="screen_aspect_phone_fullscreen">手机（全屏）</string>
-    <string name="screen_aspect_phone_standard_note">仅更改宽高比以排除摄像头挖孔区域。画面不会移离摄像头，因此摄像头仍可能遮住边缘的一部分。</string>
+    <string name="screen_aspect_phone_standard_note">排除摄像头挖孔区域。横屏时，无论手机朝哪个方向旋转，画面也会移到远离摄像头的一侧。</string>
     <string name="screen_size_custom">自定义</string>
     <string name="width">宽度</string>
     <string name="height">高度</string>

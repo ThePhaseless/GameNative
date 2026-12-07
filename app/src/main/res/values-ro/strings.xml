@@ -752,7 +752,7 @@
 	<string name="screen_aspect_ratio">Raport de aspect</string>
 	<string name="screen_aspect_phone_standard">Telefon (standard)</string>
 	<string name="screen_aspect_phone_fullscreen">Telefon (ecran complet)</string>
-	<string name="screen_aspect_phone_standard_note">Schimbă doar raportul pentru a exclude banda decupajului camerei. Imaginea nu este mutată departe de cameră, deci camera poate acoperi în continuare o parte dintr-o margine.</string>
+	<string name="screen_aspect_phone_standard_note">Exclude banda decupajului camerei. În modul peisaj, imaginea se mută și spre partea opusă camerei, indiferent în ce direcție este rotit telefonul.</string>
 	<string name="screen_size_custom">Personalizat</string>
 	<string name="width">Lățime</string>
 	<string name="height">Înălțime</string>

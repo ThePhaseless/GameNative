@@ -585,7 +585,7 @@
     <string name="screen_aspect_ratio">Proporção</string>
     <string name="screen_aspect_phone_standard">Celular (padrão)</string>
     <string name="screen_aspect_phone_fullscreen">Celular (tela cheia)</string>
-    <string name="screen_aspect_phone_standard_note">Só muda a proporção para excluir a faixa do recorte da câmera. A imagem não é afastada da câmera, então a câmera ainda pode cobrir parte de uma borda.</string>
+    <string name="screen_aspect_phone_standard_note">Exclui a faixa do recorte da câmera. Na horizontal, a imagem também se desloca para o lado oposto à câmera, seja qual for o lado para o qual o celular for girado.</string>
     <string name="screen_size_custom">Personalizada</string>
     <string name="width">Largura</string>
     <string name="height">Altura</string>

@@ -834,7 +834,7 @@
     <string name="screen_aspect_ratio">En boy oranı</string>
     <string name="screen_aspect_phone_standard">Telefon (standart)</string>
     <string name="screen_aspect_phone_fullscreen">Telefon (tam ekran)</string>
-    <string name="screen_aspect_phone_standard_note">Yalnızca oranı değiştirerek kamera çentiği şeridini dışarıda bırakır. Görüntü kameradan uzağa kaydırılmaz, bu yüzden kamera bir kenarın bir kısmını yine de kapatabilir.</string>
+    <string name="screen_aspect_phone_standard_note">Kamera çentiği şeridini dışarıda bırakır. Yatay modda görüntü, telefon hangi yöne çevrilirse çevrilsin, kameranın karşı tarafına da kaydırılır.</string>
     <string name="screen_size_custom">Özel</string>
     <string name="width">Genişlik</string>
     <string name="height">Yükseklik</string>

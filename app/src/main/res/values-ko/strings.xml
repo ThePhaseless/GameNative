@@ -756,7 +756,7 @@
     <string name="screen_aspect_ratio">화면비</string>
     <string name="screen_aspect_phone_standard">휴대폰 (표준)</string>
     <string name="screen_aspect_phone_fullscreen">휴대폰 (전체 화면)</string>
-    <string name="screen_aspect_phone_standard_note">카메라 컷아웃 영역을 제외하도록 비율만 바꿉니다. 화면이 카메라에서 떨어진 위치로 옮겨지지 않으므로 카메라가 가장자리 일부를 가릴 수 있습니다.</string>
+    <string name="screen_aspect_phone_standard_note">카메라 컷아웃 영역을 제외합니다. 가로 모드에서는 휴대폰을 어느 방향으로 돌려도 화면이 카메라 반대쪽으로 이동합니다.</string>
     <string name="screen_size_custom">사용자 지정</string>
     <string name="width">너비</string>
     <string name="height">높이</string>
