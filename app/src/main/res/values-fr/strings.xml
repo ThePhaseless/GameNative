@@ -765,7 +765,12 @@
     <string name="exec_arguments">Arguments d\'exécution</string>
     <string name="exec_arguments_example">Exemple : -dx11</string>
     <string name="language">Langue</string>
-    <string name="screen_size">Taille de l\'écran</string>
+    <string name="screen_size">Résolution</string>
+    <string name="screen_aspect_ratio">Format d\'image</string>
+    <string name="screen_aspect_phone_standard">Téléphone (standard)</string>
+    <string name="screen_aspect_phone_fullscreen">Téléphone (plein écran)</string>
+    <string name="screen_aspect_phone_standard_note">Modifie seulement le format pour exclure la bande de l\'encoche de la caméra. L\'image n\'est pas éloignée de la caméra, qui peut donc encore masquer une partie d\'un bord.</string>
+    <string name="screen_size_custom">Sur mesure</string>
     <string name="width">Largeur</string>
     <string name="height">Hauteur</string>
     <string name="audio_driver">Pilote audio</string>

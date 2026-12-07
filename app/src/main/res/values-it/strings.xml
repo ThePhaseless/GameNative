@@ -747,7 +747,12 @@
     <string name="exec_arguments">Argomenti Esecuzione</string>
     <string name="exec_arguments_example">Esempio: -dx11</string>
     <string name="language">Lingua</string>
-    <string name="screen_size">Dimensione Schermo</string>
+    <string name="screen_size">Risoluzione</string>
+    <string name="screen_aspect_ratio">Proporzioni</string>
+    <string name="screen_aspect_phone_standard">Telefono (standard)</string>
+    <string name="screen_aspect_phone_fullscreen">Telefono (schermo intero)</string>
+    <string name="screen_aspect_phone_standard_note">Cambia solo le proporzioni per escludere la striscia del foro della fotocamera. L\'immagine non viene spostata lontano dalla fotocamera, quindi la fotocamera può ancora coprire parte di un bordo.</string>
+    <string name="screen_size_custom">Su misura</string>
     <string name="width">Larghezza</string>
     <string name="height">Altezza</string>
     <string name="audio_driver">Driver Audio</string>

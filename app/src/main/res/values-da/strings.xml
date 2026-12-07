@@ -581,7 +581,12 @@
     <string name="exec_arguments">Kørselsargumenter</string>
     <string name="exec_arguments_example">Eksempel: -dx11</string>
     <string name="language">Sprog</string>
-    <string name="screen_size">Skærmstørrelse</string>
+    <string name="screen_size">Opløsning</string>
+    <string name="screen_aspect_ratio">Billedformat</string>
+    <string name="screen_aspect_phone_standard">Telefon (standard)</string>
+    <string name="screen_aspect_phone_fullscreen">Telefon (fuld skærm)</string>
+    <string name="screen_aspect_phone_standard_note">Ændrer kun billedformatet, så kameraudskæringens strimmel udelades. Billedet flyttes ikke væk fra kameraet, så kameraet kan stadig dække en del af en kant.</string>
+    <string name="screen_size_custom">Brugerdefineret</string>
     <string name="width">Bredde</string>
     <string name="height">Højde</string>
     <string name="audio_driver">Lyd-driver</string>

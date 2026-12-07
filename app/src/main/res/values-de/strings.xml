@@ -720,7 +720,12 @@
     <string name="exec_arguments">Startparameter</string>
     <string name="exec_arguments_example">Beispiel: -dx11</string>
     <string name="language">Sprache</string>
-    <string name="screen_size">Bildschirmgröße</string>
+    <string name="screen_size">Auflösung</string>
+    <string name="screen_aspect_ratio">Seitenverhältnis</string>
+    <string name="screen_aspect_phone_standard">Telefon (Standard)</string>
+    <string name="screen_aspect_phone_fullscreen">Telefon (Vollbild)</string>
+    <string name="screen_aspect_phone_standard_note">Ändert nur das Seitenverhältnis, um den Streifen der Kameraaussparung auszulassen. Das Bild wird nicht von der Kamera weggeschoben, daher kann die Kamera einen Rand noch teilweise verdecken.</string>
+    <string name="screen_size_custom">Benutzerdefiniert</string>
     <string name="width">Breite</string>
     <string name="height">Höhe</string>
     <string name="audio_driver">Audiotreiber</string>

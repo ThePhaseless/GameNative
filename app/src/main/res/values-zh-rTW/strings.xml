@@ -738,7 +738,12 @@
     <string name="exec_arguments">執行參數</string>
     <string name="exec_arguments_example">例子: -dx11</string>
     <string name="language">語言</string>
-    <string name="screen_size">螢幕大小</string>
+    <string name="screen_size">解析度</string>
+    <string name="screen_aspect_ratio">長寬比</string>
+    <string name="screen_aspect_phone_standard">手機（標準）</string>
+    <string name="screen_aspect_phone_fullscreen">手機（全螢幕）</string>
+    <string name="screen_aspect_phone_standard_note">僅變更長寬比以排除相機挖孔區域。畫面不會移離相機，因此相機仍可能遮住邊緣的一部分。</string>
+    <string name="screen_size_custom">自訂</string>
     <string name="width">寬度</string>
     <string name="height">高度</string>
     <string name="audio_driver">音訊驅動程式</string>

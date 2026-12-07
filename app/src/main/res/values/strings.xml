@@ -946,7 +946,12 @@
     <string name="exec_arguments">Exec Arguments</string>
     <string name="exec_arguments_example">Example: -dx11</string>
     <string name="language">Language</string>
-    <string name="screen_size">Screen Size</string>
+    <string name="screen_size">Resolution</string>
+    <string name="screen_aspect_ratio">Aspect Ratio</string>
+    <string name="screen_aspect_phone_standard">Phone (standard)</string>
+    <string name="screen_aspect_phone_fullscreen">Phone (fullscreen)</string>
+    <string name="screen_aspect_phone_standard_note">Only changes the ratio to leave out the camera cutout strip. The picture is not moved away from the camera, so the camera can still cover part of an edge.</string>
+    <string name="screen_size_custom">Custom</string>
     <string name="width">Width</string>
     <string name="height">Height</string>
     <string name="audio_driver">Audio Driver</string>

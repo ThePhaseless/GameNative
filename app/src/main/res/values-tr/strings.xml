@@ -830,7 +830,12 @@
     <string name="exec_arguments">Çalıştırma bağımsız değişkenleri</string>
     <string name="exec_arguments_example">Örnek: -dx11</string>
     <string name="language">Dil</string>
-    <string name="screen_size">Ekran boyutu</string>
+    <string name="screen_size">Çözünürlük</string>
+    <string name="screen_aspect_ratio">En boy oranı</string>
+    <string name="screen_aspect_phone_standard">Telefon (standart)</string>
+    <string name="screen_aspect_phone_fullscreen">Telefon (tam ekran)</string>
+    <string name="screen_aspect_phone_standard_note">Yalnızca oranı değiştirerek kamera çentiği şeridini dışarıda bırakır. Görüntü kameradan uzağa kaydırılmaz, bu yüzden kamera bir kenarın bir kısmını yine de kapatabilir.</string>
+    <string name="screen_size_custom">Özel</string>
     <string name="width">Genişlik</string>
     <string name="height">Yükseklik</string>
     <string name="audio_driver">Ses sürücüsü</string>

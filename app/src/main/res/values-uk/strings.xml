@@ -742,7 +742,12 @@
     <string name="exec_arguments">Параметри запуску</string>
     <string name="exec_arguments_example">Наприклад: -dx11</string>
     <string name="language">Мова</string>
-    <string name="screen_size">Розмір екрана</string>
+    <string name="screen_size">Роздільна здатність</string>
+    <string name="screen_aspect_ratio">Співвідношення сторін</string>
+    <string name="screen_aspect_phone_standard">Телефон (стандарт)</string>
+    <string name="screen_aspect_phone_fullscreen">Телефон (весь екран)</string>
+    <string name="screen_aspect_phone_standard_note">Змінює лише співвідношення сторін, виключаючи смугу вирізу під камеру. Зображення не зсувається від камери, тому камера все ще може закривати частину краю.</string>
+    <string name="screen_size_custom">Вручну</string>
     <string name="width">Ширина</string>
     <string name="height">Висота</string>
     <string name="audio_driver">Аудіо драйвер</string>

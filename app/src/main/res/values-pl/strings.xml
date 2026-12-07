@@ -755,6 +755,11 @@
     <string name="exec_arguments_example">Przykład: -dx11</string>
     <string name="language">Język</string>
     <string name="screen_size">Rozdzielczość ekranu</string>
+    <string name="screen_aspect_ratio">Proporcje obrazu</string>
+    <string name="screen_aspect_phone_standard">Telefon (standardowe)</string>
+    <string name="screen_aspect_phone_fullscreen">Telefon (pełny ekran)</string>
+    <string name="screen_aspect_phone_standard_note">Zmienia tylko proporcje, pomijając pasek z wycięciem na aparat. Obraz nie jest odsuwany od aparatu, więc aparat może nadal zasłaniać część krawędzi.</string>
+    <string name="screen_size_custom">Niestandardowe</string>
     <string name="width">Szerokość</string>
     <string name="height">Wysokość</string>
     <string name="audio_driver">Sterownik audio</string>

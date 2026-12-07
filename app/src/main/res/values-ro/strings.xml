@@ -748,7 +748,12 @@
 	<string name="exec_arguments">Argumente exec</string>
 	<string name="exec_arguments_example">Exemplu: -dx11</string>
 	<string name="language">Limbă</string>
-	<string name="screen_size">Dimensiune ecran</string>
+	<string name="screen_size">Rezoluție</string>
+	<string name="screen_aspect_ratio">Raport de aspect</string>
+	<string name="screen_aspect_phone_standard">Telefon (standard)</string>
+	<string name="screen_aspect_phone_fullscreen">Telefon (ecran complet)</string>
+	<string name="screen_aspect_phone_standard_note">Schimbă doar raportul pentru a exclude banda decupajului camerei. Imaginea nu este mutată departe de cameră, deci camera poate acoperi în continuare o parte dintr-o margine.</string>
+	<string name="screen_size_custom">Personalizat</string>
 	<string name="width">Lățime</string>
 	<string name="height">Înălțime</string>
 	<string name="audio_driver">Driver audio</string>

@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import com.alorma.compose.settings.ui.SettingsGroup
 import com.alorma.compose.settings.ui.base.internal.LocalSettingsGroupEnabled
 import com.winlator.container.Container
 import com.winlator.container.ContainerData
+import com.winlator.core.AppUtils
 import com.winlator.core.DefaultVersion
 import com.winlator.core.KeyValueSet
 import com.winlator.core.StringUtils
@@ -153,11 +155,11 @@ fun GeneralTabContent(
                     onClick = {
                         val widthInt = state.customScreenWidth.value.toIntOrNull() ?: 0
                         val heightInt = state.customScreenHeight.value.toIntOrNull() ?: 0
-                        if (widthInt == 0 || heightInt == 0) {
+                        if (widthInt <= 0 || heightInt <= 0) {
                             state.customResolutionValidationError.value = nonzeroResolutionError
                         } else {
                             state.customResolutionValidationError.value = null
-                            state.applyScreenSizeToConfig()
+                            state.config.value = state.config.value.copy(screenSize = "${widthInt}x$heightInt")
                             state.showCustomResolutionDialog.value = false
                         }
                     },
@@ -358,20 +360,7 @@ fun GeneralTabContent(
         )
         // greys out (doesn't hide) wine-only rows for html5, e.g. screenSize, which is inert for the WebView.
         CompositionLocalProvider(LocalSettingsGroupEnabled provides (wineOnlyEnabled && !locked)) {
-        SettingsListDropdown(
-            colors = settingsTileColors(),
-            title = { Text(text = stringResource(R.string.screen_size)) },
-            value = state.screenSizeIndex.value,
-            items = state.screenSizes,
-            onItemSelected = {
-                state.screenSizeIndex.value = it
-                if (it == 0) {
-                    state.showCustomResolutionDialog.value = true
-                } else {
-                    state.applyScreenSizeToConfig()
-                }
-            },
-        )
+        ScreenSizeRows(state)
         SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.portrait_mode)) },
@@ -585,6 +574,57 @@ fun GeneralTabContent(
             },
         )
     }
+}
+
+@Composable
+private fun ScreenSizeRows(state: ContainerConfigState) {
+    val config = state.config.value
+    val view = LocalView.current
+    val configuration = LocalConfiguration.current
+    val standardLabel = stringResource(R.string.screen_aspect_phone_standard)
+    val fullscreenLabel = stringResource(R.string.screen_aspect_phone_fullscreen)
+    val custom = stringResource(R.string.screen_size_custom)
+    val standardNote = stringResource(R.string.screen_aspect_phone_standard_note)
+    // configuration key: a fold/unfold, rotation or multi-window resize re-reads the display
+    val aspects = remember(view, configuration, standardLabel, fullscreenLabel) {
+        ScreenSizeGrid.aspects(readPhoneAspects(view, standardLabel, fullscreenLabel))
+    }
+    val cell = ScreenSizeGrid.cellOf(config.screenSize, aspects)
+    fun select(hi: Int, ai: Int) {
+        state.config.value = config.copy(screenSize = ScreenSizeGrid.size(ScreenSizeGrid.HEIGHTS[hi], aspects[ai]))
+    }
+
+    SettingsListDropdown(
+        colors = settingsTileColors(),
+        title = { Text(text = stringResource(R.string.screen_size)) },
+        subtitle = { Text(text = config.screenSize) },
+        value = cell?.first?.plus(1) ?: 0,
+        items = listOf(custom) + ScreenSizeGrid.HEIGHTS.map { "${it}p" },
+        onItemSelected = { i ->
+            if (i == 0) {
+                AppUtils.parseScreenSize(config.screenSize)?.let { (w, h) ->
+                    state.customScreenWidth.value = w.toString()
+                    state.customScreenHeight.value = h.toString()
+                }
+                state.showCustomResolutionDialog.value = true
+            } else {
+                select(i - 1, cell?.second ?: ScreenSizeGrid.nearestAspect(config.screenSize, aspects))
+            }
+        },
+    )
+    SettingsListDropdown(
+        colors = settingsTileColors(),
+        title = { Text(text = stringResource(R.string.screen_aspect_ratio)) },
+        subtitle = if (cell != null && aspects[cell.second].label == standardLabel) {
+            { Text(text = standardNote) }
+        } else {
+            null
+        },
+        value = cell?.second ?: -1,
+        fallbackDisplay = custom,
+        items = aspects.map { it.label },
+        onItemSelected = { select(cell?.first ?: ScreenSizeGrid.nearestHeight(config.screenSize), it) },
+    )
 }
 
 private fun displayHasCutout(view: View): Boolean {

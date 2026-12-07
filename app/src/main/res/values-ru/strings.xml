@@ -1184,7 +1184,12 @@ https://gamenative.app
     <string name="save">Сохранить</string>
     <string name="save_container_settings_message">Временные изменения конфигурации контейнера были применены для этого запуска. Вы хотите их сохранить?</string>
     <string name="save_container_settings_title">Сохранить конфигурацию контейнера?</string>
-    <string name="screen_size">Размер экрана</string>
+    <string name="screen_size">Разрешение</string>
+    <string name="screen_aspect_ratio">Соотношение сторон</string>
+    <string name="screen_aspect_phone_standard">Телефон (стандарт)</string>
+    <string name="screen_aspect_phone_fullscreen">Телефон (весь экран)</string>
+    <string name="screen_aspect_phone_standard_note">Меняет только соотношение сторон, исключая полосу выреза под камеру. Изображение не сдвигается от камеры, поэтому камера всё ещё может закрывать часть края.</string>
+    <string name="screen_size_custom">Своё</string>
     <string name="search">Поиск</string>
     <string name="search_placeholder">Поиск…</string>
     <string name="search_results_many">%d результатов</string>

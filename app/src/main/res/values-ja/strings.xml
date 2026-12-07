@@ -937,7 +937,12 @@
     <string name="exec_arguments">実行引数</string>
     <string name="exec_arguments_example">例: -dx11</string>
     <string name="language">言語</string>
-    <string name="screen_size">画面サイズ</string>
+    <string name="screen_size">解像度</string>
+    <string name="screen_aspect_ratio">アスペクト比</string>
+    <string name="screen_aspect_phone_standard">スマートフォン（標準）</string>
+    <string name="screen_aspect_phone_fullscreen">スマートフォン（全画面）</string>
+    <string name="screen_aspect_phone_standard_note">カメラの切り欠き部分を除くよう比率だけを変更します。画像はカメラから離れた位置に移動しないため、カメラが端の一部に重なることがあります。</string>
+    <string name="screen_size_custom">カスタム</string>
     <string name="width">幅</string>
     <string name="height">高さ</string>
     <string name="audio_driver">オーディオドライバー</string>
