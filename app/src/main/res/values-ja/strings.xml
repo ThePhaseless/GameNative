@@ -3674,5 +3674,5 @@
     <string name="latest_family_desc_oneui">Samsung向けの修正を加えたTurnipです。Samsungのスマホで通常のTurnipだと画面が裂ける場合に向いています。</string>
     <string name="dx_wrapper_auto">自動</string>
     <string name="dx_wrapper_auto_with">自動（%1$s）</string>
-    <string name="dx_wrapper_auto_description">DirectX 12 で動作するゲームには VKD3D を、それ以外のゲームには DXVK を使用します。新しく追加したゲームは、起動時に DirectX 12 を使用しているか確認します。</string>
+    <string name="dx_wrapper_auto_description">DirectX 12 で動作するゲームには VKD3D を、それ以外のゲームには DXVK を使用します。ゲームは起動時に DirectX 12 を使用しているか確認します。</string>
 </resources>

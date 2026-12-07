@@ -3603,5 +3603,5 @@
     <string name="latest_family_desc_oneui">Samsung용 수정이 들어간 Turnip입니다. Samsung 폰에서 일반 Turnip의 화면이 찢어질 때 알맞습니다.</string>
     <string name="dx_wrapper_auto">자동</string>
     <string name="dx_wrapper_auto_with">자동 (%1$s)</string>
-    <string name="dx_wrapper_auto_description">DirectX 12로 실행되는 게임에는 VKD3D를, 그 밖의 게임에는 DXVK를 사용합니다. 새로 추가한 게임은 실행할 때 DirectX 12 사용 여부를 확인합니다.</string>
+    <string name="dx_wrapper_auto_description">DirectX 12로 실행되는 게임에는 VKD3D를, 그 밖의 게임에는 DXVK를 사용합니다. 게임을 실행할 때 DirectX 12 사용 여부를 확인합니다.</string>
 </resources>

@@ -3688,5 +3688,5 @@
     <string name="latest_family_desc_oneui">Turnip з виправленням для Samsung. Підходить, коли на звичайному Turnip картинка рветься на телефоні Samsung.</string>
     <string name="dx_wrapper_auto">Авто</string>
     <string name="dx_wrapper_auto_with">Авто (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Використовує VKD3D для ігор, що працюють на DirectX 12, і DXVK для всіх інших. Нещодавно додані ігри перевіряються на використання DirectX 12 під час запуску.</string>
+    <string name="dx_wrapper_auto_description">Використовує VKD3D для ігор, що працюють на DirectX 12, і DXVK для всіх інших. Ігри перевіряються на використання DirectX 12 під час запуску.</string>
 </resources>

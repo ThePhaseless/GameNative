@@ -3625,5 +3625,5 @@
     <string name="latest_family_desc_oneui">Turnip con una correzione per Samsung. Giusto quando l\'immagine con il Turnip normale è strappata su un telefono Samsung.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Usa VKD3D per i giochi che funzionano con DirectX 12 e DXVK per tutti gli altri. I giochi appena aggiunti vengono controllati per DirectX 12 all\'avvio.</string>
+    <string name="dx_wrapper_auto_description">Usa VKD3D per i giochi che funzionano con DirectX 12 e DXVK per tutti gli altri. I giochi vengono controllati per DirectX 12 all\'avvio.</string>
 </resources>

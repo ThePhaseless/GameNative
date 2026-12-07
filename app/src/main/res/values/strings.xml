@@ -3760,5 +3760,5 @@
     <string name="latest_family_desc_oneui">Turnip with a fix for Samsung. Right when the picture on regular Turnip is torn on a Samsung phone.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Uses VKD3D for games that run DirectX 12 and DXVK for all others. Newly added games are checked for DirectX 12 when they launch.</string>
+    <string name="dx_wrapper_auto_description">Uses VKD3D for games that run DirectX 12 and DXVK for all others. Games are checked for DirectX 12 when they launch.</string>
 </resources>

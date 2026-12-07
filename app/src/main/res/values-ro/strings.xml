@@ -3664,5 +3664,5 @@
     <string name="latest_family_desc_oneui">Turnip cu o corecție pentru Samsung. Potrivit când imaginea pe Turnip obișnuit este ruptă pe un telefon Samsung.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Folosește VKD3D pentru jocurile care rulează DirectX 12 și DXVK pentru toate celelalte. Jocurile adăugate recent sunt verificate pentru DirectX 12 la pornire.</string>
+    <string name="dx_wrapper_auto_description">Folosește VKD3D pentru jocurile care rulează DirectX 12 și DXVK pentru toate celelalte. Jocurile sunt verificate pentru DirectX 12 la pornire.</string>
 </resources>

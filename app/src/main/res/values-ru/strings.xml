@@ -3603,5 +3603,5 @@ https://gamenative.app
     <string name="latest_family_desc_oneui">Turnip с исправлением для Samsung. Подходит, когда на обычном Turnip картинка рвётся на телефоне Samsung.</string>
     <string name="dx_wrapper_auto">Авто</string>
     <string name="dx_wrapper_auto_with">Авто (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Использует VKD3D для игр, работающих на DirectX 12, и DXVK для всех остальных. Недавно добавленные игры проверяются на использование DirectX 12 при запуске.</string>
+    <string name="dx_wrapper_auto_description">Использует VKD3D для игр, работающих на DirectX 12, и DXVK для всех остальных. Игры проверяются на использование DirectX 12 при запуске.</string>
 </resources>

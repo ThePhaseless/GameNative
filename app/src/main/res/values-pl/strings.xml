@@ -3690,5 +3690,5 @@
     <string name="latest_family_desc_oneui">Turnip z poprawką dla Samsunga. Właściwy, gdy na telefonie Samsunga obraz na zwykłym Turnipie jest rozdarty.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Używa VKD3D w grach, które działają na DirectX 12, a DXVK we wszystkich pozostałych. Nowo dodane gry są sprawdzane pod kątem DirectX 12 przy uruchomieniu.</string>
+    <string name="dx_wrapper_auto_description">Używa VKD3D w grach, które działają na DirectX 12, a DXVK we wszystkich pozostałych. Gry są sprawdzane pod kątem DirectX 12 przy uruchomieniu.</string>
 </resources>

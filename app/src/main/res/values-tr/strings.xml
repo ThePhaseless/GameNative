@@ -3493,5 +3493,5 @@
     <string name="latest_family_desc_oneui">Samsung için düzeltme içeren Turnip. Samsung telefonda normal Turnip\'te görüntü yırtılıyorsa uygundur.</string>
     <string name="dx_wrapper_auto">Otomatik</string>
     <string name="dx_wrapper_auto_with">Otomatik (%1$s)</string>
-    <string name="dx_wrapper_auto_description">DirectX 12 ile çalışan oyunlar için VKD3D, diğer tüm oyunlar için DXVK kullanır. Yeni eklenen oyunlar başlatılırken DirectX 12 için kontrol edilir.</string>
+    <string name="dx_wrapper_auto_description">DirectX 12 ile çalışan oyunlar için VKD3D, diğer tüm oyunlar için DXVK kullanır. Oyunlar başlatılırken DirectX 12 için kontrol edilir.</string>
 </resources>

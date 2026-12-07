@@ -3614,5 +3614,5 @@
     <string name="latest_family_desc_oneui">帶有 Samsung 修正的 Turnip。適合 Samsung 手機上一般 Turnip 畫面撕裂的情況。</string>
     <string name="dx_wrapper_auto">自動</string>
     <string name="dx_wrapper_auto_with">自動（%1$s）</string>
-    <string name="dx_wrapper_auto_description">執行 DirectX 12 的遊戲使用 VKD3D，其他遊戲使用 DXVK。新加入的遊戲會在啟動時檢查是否使用 DirectX 12。</string>
+    <string name="dx_wrapper_auto_description">執行 DirectX 12 的遊戲使用 VKD3D，其他遊戲使用 DXVK。遊戲會在啟動時檢查是否使用 DirectX 12。</string>
 </resources>

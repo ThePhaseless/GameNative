@@ -3574,5 +3574,5 @@
     <string name="latest_family_desc_oneui">Turnip mit einer Korrektur für Samsung. Richtig, wenn das Bild mit normalem Turnip auf einem Samsung-Handy zerrissen ist.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Verwendet VKD3D für Spiele, die DirectX 12 nutzen, und DXVK für alle anderen. Neu hinzugefügte Spiele werden beim Start auf DirectX 12 geprüft.</string>
+    <string name="dx_wrapper_auto_description">Verwendet VKD3D für Spiele, die DirectX 12 nutzen, und DXVK für alle anderen. Spiele werden beim Start auf DirectX 12 geprüft.</string>
 </resources>
