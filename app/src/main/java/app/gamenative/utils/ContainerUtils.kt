@@ -64,7 +64,7 @@ object ContainerUtils {
     const val EXTRA_LATEST_VERSIONS = "latestVersions"
     const val EXTRA_DXWRAPPER_AUTO = "dxwrapperAuto"
     const val EXTRA_DXWRAPPER_AUTO_PICK = "dxwrapperAutoPick"
-    // "1" on containers created since launch detection exists; older ones keep their decided pick (detectDxAutoPick)
+    // what Auto DX detection last ran against ("<rules>|<exe>|<mtime>"); a pick with no record was set by hand (detectDxAutoPick)
     const val EXTRA_DXWRAPPER_AUTO_DETECT = "dxwrapperAutoDetect"
     const val EXTRA_KNOWN_CONFIG_CATEGORIES = "knownConfigCategories"
 
@@ -1553,7 +1553,6 @@ object ContainerUtils {
             }
         }
 
-        container.putExtra(EXTRA_DXWRAPPER_AUTO_DETECT, "1")
         // applyToContainer keeps in default mode only the categories that still equal the defaults after the tweaks above
         applyToContainer(context, container, containerData)
         SessionReport.markConfigApplied(container, if (bestConfigMap.isNullOrEmpty()) "default" else "known", bestConfigMatch)
@@ -1573,31 +1572,36 @@ object ContainerUtils {
 
     /**
      * At launch, before the defaults sync: Auto picks VKD3D when the game runs D3D12, read from the imports of the exe
-     * the launch starts. Runs once per container created with [EXTRA_DXWRAPPER_AUTO_DETECT], retried until the exe can be
-     * read; older containers keep their pick ("" = DXVK, as decided when they were made or migrated). An explicit
-     * wrapper stays; its pick is still stored.
+     * the launch starts, and DXVK ("") otherwise. Runs again whenever the rules, the exe or its file change, or for a stub
+     * launcher the exes below it. An explicit wrapper stays (its pick is still stored). A non-empty pick with no record is
+     * never changed: a wrapper set by hand before Auto existed, or a vkd3d pick made by the first detection version, which
+     * cleared its marker; that one is frozen even if the game later drops D3D12 (the vkd3d wrapper still runs D3D9-11).
      */
     suspend fun detectDxAutoPick(container: Container, appId: String) {
-        if (container.getExtra(EXTRA_DXWRAPPER_AUTO_DETECT, "") != "1") return
-        val gameId = extractGameIdFromContainerId(appId)
+        val record = container.getExtra(EXTRA_DXWRAPPER_AUTO_DETECT, "")
+        // no record: set by hand (migratedDxAutoPick) or a vkd3d pick from the first detection version; the extras cannot tell them apart
+        if (dxAutoPick(container).isNotEmpty() && record.isEmpty()) return
         val launchExe = launchExecutable(appId, container)
-        val exePath = if (launchExe == "steam") steamGameExe(container, gameId) else launchExe
+        val exePath = if (launchExe == "steam") steamGameExe(container, extractGameIdFromContainerId(appId)) else launchExe
         val exe = launchExeFile(container, exePath)
+        val base = exe?.let { "$DX_AUTO_RULES|${it.path}|${it.lastModified()}" }
+        // a stub launcher's record also carries the exes below it, so an update to one of them re-detects
+        if (base != null && (record == base || record.startsWith("$base|") && record == "$base|${childExesStamp(exe)}")) return
         val imports = exe?.let { PeVersionReader.importedDlls(it) }
-        if (exe != null && imports != null) container.putExtra(EXTRA_DXWRAPPER_AUTO_DETECT, null)
-        if (exe == null || imports == null || !usesD3d12(exe, imports)) {
-            Timber.tag("ContainerUtils").d("Auto DX unchanged: exe '%s' resolved=%s, D3D imports %s", exePath, exe != null, imports?.filter { it in D3D_DLLS })
-            if (exe != null && imports != null) container.saveData()
+        if (exe == null || imports == null) {
+            Timber.tag("ContainerUtils").d("Auto DX unchanged: exe '%s' resolved=%s", exePath, exe != null)
             return
         }
-        val data = DefaultSettings.resolveDxAuto(
-            DefaultSettings.normalized(toContainerData(container, followDefaults = false)).copy(dxwrapperAutoPick = "vkd3d"),
-        )
-        container.putExtra(EXTRA_DXWRAPPER_AUTO_PICK, data.dxwrapperAutoPick)
-        container.putExtra(EXTRA_DXWRAPPER_AUTO, if (data.dxwrapperAuto) "1" else "0")
-        container.dxWrapper = data.dxwrapper
+        val pick = if (usesD3d12(exe, imports)) "vkd3d" else ""
+        val ran = if (imports.any { it in D3D_DLLS }) base else "$base|${childExesStamp(exe)}"
+        // read before the new pick is written: Auto holds only while the wrapper is what the old pick gives
+        val raw = DefaultSettings.normalized(toContainerData(container, followDefaults = false))
+        container.putExtra(EXTRA_DXWRAPPER_AUTO_DETECT, ran)
+        container.putExtra(EXTRA_DXWRAPPER_AUTO_PICK, pick)
+        container.putExtra(EXTRA_DXWRAPPER_AUTO, if (raw.dxwrapperAuto) "1" else "0")
+        container.dxWrapper = DefaultSettings.resolveDxAuto(raw.copy(dxwrapperAutoPick = pick)).dxwrapper
         container.saveData()
-        Timber.tag("ContainerUtils").i("Auto DX pick vkd3d from %s; wrapper %s", exe.name, data.dxwrapper)
+        Timber.tag("ContainerUtils").i("Auto DX pick '%s' from %s (D3D imports %s); wrapper %s", pick, exe.path, imports.filter { it in D3D_DLLS }, container.dxWrapper)
     }
 
     // real and bionic Steam report "steam"; resolve the exe the way XServerScreen launches it
@@ -1607,6 +1611,8 @@ object ContainerUtils {
             !isAbsoluteWindowsPath(exe)
         // bionic, headless and absolute paths run executablePath, which the launch fills from getInstalledExe when empty
         if (!guiApplaunch) return exe.ifEmpty { SteamService.getInstalledExe(gameId) }
+        // no app info (cold offline launch): -applaunch still starts Steam's default option, so the fallback below would read the wrong exe
+        if (SteamService.getAppInfoOf(gameId) == null) return ""
         // GUI -applaunch runs Steam's default launch option, whatever executablePath holds
         return SteamService.getWindowsLaunchInfos(gameId).firstOrNull()?.executable.orEmpty().replace('\\', '/').trim('/')
             .ifEmpty { exe.ifEmpty { SteamService.getInstalledExe(gameId) } }
@@ -1619,18 +1625,25 @@ object ContainerUtils {
         return ModDllOverrides.resolveExecutable(exe, drives, File(container.rootDir, ".wine/drive_c"))
     }
 
+    // bump when a change can alter what detection picks (usesD3d12, D3D_DLLS, importedDlls, the launch exe resolution): every game re-detects
+    private const val DX_AUTO_RULES = 1
+
     private val D3D_DLLS = setOf("d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "ddraw.dll")
 
     // the exe imports d3d12; or it is a launcher/stub importing no D3D at all and an exe below it does
     private fun usesD3d12(exe: File, imports: Set<String>): Boolean {
         if ("d3d12.dll" in imports) return true
         if (imports.any { it in D3D_DLLS }) return false
-        // shortcut: at most 64 exes 4 levels down (UE's Binaries/Win64, Witcher 3's bin/x64_dx12); upgrade if a deeper layout shows up
-        return exe.parentFile?.walk()?.maxDepth(4)
-            ?.filter { it.extension.equals("exe", ignoreCase = true) && it != exe && it.isFile }
-            ?.take(64)
-            ?.any { PeVersionReader.importedDlls(it)?.contains("d3d12.dll") == true } == true
+        return childExes(exe).any { PeVersionReader.importedDlls(it)?.contains("d3d12.dll") == true }
     }
+
+    // shortcut: at most 64 exes 4 levels down (UE's Binaries/Win64, Witcher 3's bin/x64_dx12); upgrade if a deeper layout shows up
+    private fun childExes(exe: File): Sequence<File> = exe.parentFile?.walk()?.maxDepth(4)
+        ?.filter { it.extension.equals("exe", ignoreCase = true) && it != exe && it.isFile }
+        ?.take(64).orEmpty()
+
+    // how many exes usesD3d12 reads below a stub and the newest mtime among them: stat only, no imports read
+    private fun childExesStamp(exe: File): String = childExes(exe).map { it.lastModified() }.toList().let { "${it.size}:${it.maxOrNull() ?: 0}" }
 
     fun getOrCreateContainer(context: Context, appId: String): Container {
         val containerManager = ContainerManager(context)

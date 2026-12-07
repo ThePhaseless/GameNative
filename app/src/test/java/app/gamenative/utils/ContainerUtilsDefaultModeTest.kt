@@ -22,6 +22,7 @@ import com.winlator.container.Container
 import com.winlator.container.ContainerData
 import com.winlator.core.KeyValueSet
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import java.io.File
@@ -947,17 +948,15 @@ class ContainerUtilsDefaultModeTest {
         writeBytes(SyntheticPe.build(PeVersionReader.MACHINE_AMD64, imports = imports.toList()))
     }
 
-    /** A container createNewContainer made: marked for launch detection. */
+    /** A custom game's container on the defaults. */
     private fun customContainer(dir: File, exe: String): Container = defaultContainer("CUSTOM_GAME_1").apply {
         drives = "A:${dir.path}"
         executablePath = exe
-        putExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "1")
     }
 
     /** A: is the game folder, as getOrCreateContainer maps it before detection runs. */
     private fun steamContainer(dir: File, gui: Boolean): Container = defaultContainer("STEAM_1").apply {
         drives = "A:${dir.path}"
-        putExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "1")
         executablePath = ""
         setLaunchBionicSteam(false)
         setLaunchRealSteam(true)
@@ -981,6 +980,7 @@ class ContainerUtilsDefaultModeTest {
                 ),
             )
             every { SteamService.getInstalledExe(1) } returns "bin/x64/witcher3.exe"
+            every { SteamService.getAppInfoOf(1) } returns mockk(relaxed = true)
             block(dir)
         } finally {
             unmockkObject(SteamService.Companion)
@@ -1022,6 +1022,7 @@ class ContainerUtilsDefaultModeTest {
         assertEquals("wined3d", container.dxWrapper)
         assertEquals("vkd3d", pick(container))
         assertFalse(ContainerUtils.toContainerData(container).dxwrapperAuto)
+        assertTrue(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
     }
 
     @Test
@@ -1071,7 +1072,7 @@ class ContainerUtilsDefaultModeTest {
 
         assertEquals("", pick(container))
         assertEquals("dxvk", container.dxWrapper)
-        assertFalse(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
+        assertTrue(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
     }
 
     @Test
@@ -1088,6 +1089,32 @@ class ContainerUtilsDefaultModeTest {
     }
 
     @Test
+    fun detect_aStubLauncherReDetectsWhenAnExeBelowItChanges() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "launcher.exe", "kernel32.dll")
+        exe(dir, "bin/game.exe", "d3d11.dll")
+        val child = File(dir, "bin/game.exe")
+        val t = child.lastModified()
+        val c = customContainer(dir, "launcher.exe")
+
+        detect(c)
+        assertEquals("", pick(c))
+
+        // nothing below changed: the record still matches, so the imports are not read again
+        exe(dir, "bin/game.exe", "d3d12.dll")
+        child.setLastModified(t)
+        detect(c)
+        assertEquals("", pick(c))
+
+        // an update rewrites only the exe below; the launcher keeps its mtime
+        child.setLastModified(t + 10_000)
+        detect(c)
+        assertEquals("vkd3d", pick(c))
+        assertEquals("vkd3d", c.dxWrapper)
+    }
+
+    @Test
     fun detect_anUnresolvedExeChangesNothing() {
         awaitUntil { PrefManager.dxWrapperAuto }
         val container = customContainer(gameDir(), "missing.exe")
@@ -1096,11 +1123,11 @@ class ContainerUtilsDefaultModeTest {
 
         assertEquals("", pick(container))
         assertEquals("dxvk", container.dxWrapper)
-        assertTrue(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
+        assertFalse(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
     }
 
     @Test
-    fun detect_leavesAnUpstreamDxvkContainerOnDxvk() {
+    fun detect_movesAnUpstreamDxvkContainerToVkd3d() {
         awaitUntil { PrefManager.dxWrapperAuto }
         val dir = gameDir()
         exe(dir, "game.exe", "d3d11.dll", "d3d12.dll")
@@ -1113,8 +1140,103 @@ class ContainerUtilsDefaultModeTest {
 
         detect(c)
 
-        assertEquals("dxvk", c.dxWrapper)
+        assertEquals("vkd3d", c.dxWrapper)
+        assertEquals("vkd3d", pick(c))
+    }
+
+    @Test
+    fun detect_keepsAHandSetVkd3dPick() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d11.dll")
+        val c = preFeatureContainer("CUSTOM_GAME_1").apply {
+            dxWrapper = "vkd3d"
+            drives = "A:${dir.path}"
+            executablePath = "game.exe"
+        }
+        ContainerUtils.migrateDefaultMode(listOf(c), ContainerUtils.getDefaultContainerData())
+        assertEquals("vkd3d", pick(c))
+        assertEquals("1", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+
+        detect(c)
+
+        assertEquals("vkd3d", c.dxWrapper)
+        assertEquals("vkd3d", pick(c))
+        assertFalse(hasExtra(c, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
+    }
+
+    @Test
+    fun detect_reRunsOnlyWhenWhatItRanAgainstChanged() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d12.dll")
+        val f = File(dir, "game.exe")
+        val t = f.lastModified()
+        val c = customContainer(dir, "game.exe")
+
+        detect(c)
+        assertEquals("vkd3d", pick(c))
+        assertEquals("vkd3d", c.dxWrapper)
+
+        // same rules, path and mtime: the imports are not read again
+        exe(dir, "game.exe", "d3d11.dll")
+        f.setLastModified(t)
+        detect(c)
+        assertEquals("vkd3d", pick(c))
+
+        // a rules change can undo a pick, and Auto stays on
+        c.putExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "0|stale")
+        detect(c)
         assertEquals("", pick(c))
+        assertEquals("dxvk", c.dxWrapper)
+        assertEquals("1", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+
+        // the exe changed on disk
+        exe(dir, "game.exe", "d3d12.dll")
+        f.setLastModified(t + 10_000)
+        detect(c)
+        assertEquals("vkd3d", pick(c))
+    }
+
+    @Test
+    fun detect_guiSteamWithoutAppInfoKeepsItsPick() = withWitcherSteam { dir ->
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val c = steamContainer(dir, gui = true)
+
+        detect(c)
+        assertEquals("vkd3d", pick(c))
+        val record = c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "")
+        assertTrue(record.isNotEmpty())
+
+        // cold offline launch with a leftover D3D11 exe: no app info, so no launch infos either
+        c.executablePath = "bin/x64/witcher3.exe"
+        every { SteamService.getAppInfoOf(1) } returns null
+        every { SteamService.getWindowsLaunchInfos(1) } returns emptyList()
+        detect(c)
+
+        assertEquals("vkd3d", pick(c))
+        assertEquals("vkd3d", c.dxWrapper)
+        assertEquals(record, c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, ""))
+    }
+
+    @Test
+    fun detect_storesThePickWhileAutoIsOffSoTurningItOnUsesIt() {
+        PrefManager.dxWrapperAuto = false
+        awaitUntil { !PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d12.dll")
+        val c = customContainer(dir, "game.exe")
+        assertEquals("0", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+
+        detect(c)
+        assertEquals("dxvk", c.dxWrapper)
+        assertEquals("vkd3d", pick(c))
+
+        PrefManager.dxWrapperAuto = true
+        awaitUntil { PrefManager.dxWrapperAuto }
+        sync(c)
+        assertEquals("vkd3d", c.dxWrapper)
+        assertEquals("1", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
     }
 
     private fun witcherSteamDir(): File = gameDir().also {
