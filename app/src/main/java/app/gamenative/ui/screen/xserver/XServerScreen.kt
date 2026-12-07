@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -459,13 +460,52 @@ private fun portraitCutoutTopInset(host: View, belowCutout: Boolean): Int {
     return portraitCutoutTopInset(belowCutout, cutoutTop, location[1])
 }
 
-private fun updatePortraitGameHostHeight(
+/**
+ * Padding (left, right) for a landscape game host that moves the centred picture off a side camera cutout.
+ * Padding one side by 2*shift moves the picture by shift without rescaling it. The shift stops at the picture's own
+ * margin, so a full-width picture (Phone fullscreen) stays put, one that already clears the cutout (16:9) is untouched,
+ * and a ratio too wide to clear it moves only partly, flush with the far edge.
+ */
+internal fun landscapeCutoutPadding(hostWidth: Int, hostHeight: Int, screenSize: String, cutoutLeft: Int, cutoutRight: Int): Pair<Int, Int> {
+    val (w, h) = parseScreenSize(screenSize) ?: return 0 to 0
+    if (hostWidth <= 0 || hostHeight <= 0 || (cutoutLeft > 0 && cutoutRight > 0)) return 0 to 0
+    val pictureWidth = w * minOf(hostWidth.toFloat() / w, hostHeight.toFloat() / h)
+    val margin = ((hostWidth - pictureWidth) / 2).toInt().coerceAtLeast(0)
+    fun pad(inset: Int) = 2 * (inset - margin).coerceIn(0, margin)
+    return pad(cutoutLeft) to pad(cutoutRight)
+}
+
+// shortcut: uses container.screenSize like the portrait helper, not xServer.getEffectiveScreenInfo(), so a mapped desktop window of another ratio gets a shift computed for the wrong ratio (touch stays consistent); pass the effective size if that case is reported
+private fun landscapeCutoutPadding(gameHost: View, cutoutSides: Pair<Int, Int>, screenSize: String): Pair<Int, Int> {
+    val location = IntArray(2)
+    gameHost.getLocationInWindow(location)
+    val left = (cutoutSides.first - location[0]).coerceAtLeast(0)
+    val right = (cutoutSides.second - (gameHost.rootView.width - location[0] - gameHost.width)).coerceAtLeast(0)
+    return landscapeCutoutPadding(gameHost.width, gameHost.height, screenSize, left, right)
+}
+
+// Compose state: a 180° turn moves the cutout to the other side without resizing anything; reading this inside AndroidView's update re-runs update then
+@Composable
+private fun displayCutoutSides(): () -> Pair<Int, Int> {
+    val insets = androidx.compose.foundation.layout.WindowInsets.displayCutout
+    val density = LocalDensity.current
+    return { insets.getLeft(density, LayoutDirection.Ltr) to insets.getRight(density, LayoutDirection.Ltr) }
+}
+
+private fun updateGameHostLayout(
     gameHost: View,
     isPortrait: Boolean,
     belowCutout: Boolean,
     screenWidth: Int,
     screenSize: String,
+    cutoutSides: Pair<Int, Int>,
 ) {
+    val (padLeft, padRight) = if (isPortrait) 0 to 0 else landscapeCutoutPadding(gameHost, cutoutSides, screenSize)
+    if (gameHost.paddingLeft != padLeft || gameHost.paddingRight != padRight) {
+        gameHost.setPadding(padLeft, gameHost.paddingTop, padRight, gameHost.paddingBottom)
+    }
+    // landscape touches reach the full-frame touchpad in frame coordinates (see the interop filter), so it maps over the same padded area
+    if (!isPortrait) PluviaApp.touchpadView?.setContentInsets(padLeft, padRight)
     val params = gameHost.layoutParams ?: return
     val host = gameHost.parent as? View
     val topInset = if (isPortrait && host != null) portraitCutoutTopInset(host, belowCutout) else 0
@@ -2070,6 +2110,7 @@ fun XServerScreen(
     }
 
     val isPortrait = container.isPortraitMode
+    val cutoutSides = displayCutoutSides()
     // var launchedView by rememberSaveable { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
         key(isPortrait) {
@@ -2757,29 +2798,33 @@ fun XServerScreen(
                         container.screenSize,
                     ),
                 )
+                // the cutout padding strip sits outside the game surface and should look like the letterbox
+                setBackgroundColor(Color.BLACK)
             }
             frameLayout.addView(gameHost)
             gameHost.addView(xServerView as View)
             (mainRoot.tag as? XServerViewReleaseBinding)?.let { binding ->
                 binding.gameHost = gameHost
                 val layoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                    updatePortraitGameHostHeight(
+                    updateGameHostLayout(
                         gameHost,
                         isPortrait,
                         container.isPortraitBelowCutout,
                         screenWidth,
                         container.screenSize,
+                        cutoutSides(),
                     )
                 }
                 frameLayout.addOnLayoutChangeListener(layoutListener)
                 binding.gameHostLayoutListener = layoutListener
                 frameLayout.post {
-                    updatePortraitGameHostHeight(
+                    updateGameHostLayout(
                         gameHost,
                         isPortrait,
                         container.isPortraitBelowCutout,
                         screenWidth,
                         container.screenSize,
+                        cutoutSides(),
                     )
                 }
             }
@@ -3184,12 +3229,13 @@ fun XServerScreen(
             val binding = view.tag as? XServerViewReleaseBinding
             val gameHost = binding?.gameHost
             if (binding != null && gameHost != null) {
-                updatePortraitGameHostHeight(
+                updateGameHostLayout(
                     gameHost,
                     isPortrait,
                     container.isPortraitBelowCutout,
                     binding.screenWidth,
                     container.screenSize,
+                    cutoutSides(),
                 )
             }
         },
