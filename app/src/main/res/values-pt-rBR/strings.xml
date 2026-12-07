@@ -3504,5 +3504,5 @@
     <string name="latest_family_desc_oneui">Turnip com uma correção para Samsung. Certo quando a imagem no Turnip normal fica rasgada em um celular Samsung.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Usa VKD3D em jogos que precisam de DirectX 12 e DXVK em todos os outros. A versão do DirectX é consultada na PCGamingWiki quando um jogo da Steam é adicionado; os outros jogos usam DXVK.</string>
+    <string name="dx_wrapper_auto_description">Usa VKD3D em jogos que rodam DirectX 12 e DXVK em todos os outros. Jogos recém-adicionados são verificados em busca de DirectX 12 ao serem iniciados.</string>
 </resources>

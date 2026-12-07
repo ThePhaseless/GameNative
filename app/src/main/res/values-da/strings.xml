@@ -3504,5 +3504,5 @@
     <string name="latest_family_desc_oneui">Turnip med en rettelse til Samsung. Den rigtige, når billedet på almindelig Turnip er revet i stykker på en Samsung-telefon.</string>
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
-    <string name="dx_wrapper_auto_description">Bruger VKD3D til spil, der kræver DirectX 12, og DXVK til alle andre. DirectX-versionen slås op på PCGamingWiki, når et Steam-spil tilføjes; andre spil bruger DXVK.</string>
+    <string name="dx_wrapper_auto_description">Bruger VKD3D til spil, der kører DirectX 12, og DXVK til alle andre. Nyligt tilføjede spil kontrolleres for DirectX 12, når de startes.</string>
 </resources>

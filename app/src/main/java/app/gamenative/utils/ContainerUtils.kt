@@ -42,7 +42,6 @@ import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
@@ -65,6 +64,8 @@ object ContainerUtils {
     const val EXTRA_LATEST_VERSIONS = "latestVersions"
     const val EXTRA_DXWRAPPER_AUTO = "dxwrapperAuto"
     const val EXTRA_DXWRAPPER_AUTO_PICK = "dxwrapperAutoPick"
+    // "1" on containers created since launch detection exists; older ones keep their decided pick (detectDxAutoPick)
+    const val EXTRA_DXWRAPPER_AUTO_DETECT = "dxwrapperAutoDetect"
     const val EXTRA_KNOWN_CONFIG_CATEGORIES = "knownConfigCategories"
 
     val wrapperDriverDefaults: List<String> =
@@ -543,7 +544,7 @@ object ContainerUtils {
 
     private fun hasExtra(container: Container, name: String): Boolean = container.getExtra(name, "\u0000") != "\u0000"
 
-    /** The wrapper Auto gives this game ("" = unknown, DXVK): detected at creation, or migrated from the current wrapper. */
+    /** The wrapper Auto gives this game ("" = unknown, DXVK): detected at launch from the game's exe, or migrated from the current wrapper. */
     fun dxAutoPick(container: Container): String =
         if (hasExtra(container, EXTRA_DXWRAPPER_AUTO_PICK)) container.getExtra(EXTRA_DXWRAPPER_AUTO_PICK, "")
         else DefaultSettings.migratedDxAutoPick(container.dxWrapper)
@@ -869,6 +870,19 @@ object ContainerUtils {
         val changed = changedCategories(DefaultSettings.normalized(containerData), DefaultSettings.normalized(after))
         return after.copy(
             knownConfigCategories = DefaultSettings.format(DefaultSettings.parse(containerData.knownConfigCategories) + changed),
+        )
+    }
+
+    /**
+     * [applyKnownConfigToContainerData] for a new container: a wrapper the config names is explicit, so Auto goes off and
+     * launch detection never moves it; Graphics is then the config's doing and is credited to it.
+     */
+    internal fun applyKnownConfigAtCreation(containerData: ContainerData, knownConfig: Map<String, Any?>): ContainerData {
+        val applied = applyKnownConfigToContainerData(containerData, knownConfig)
+        if (!knownConfig.containsKey("dxwrapper")) return applied
+        return applied.copy(
+            dxwrapperAuto = false,
+            knownConfigCategories = DefaultSettings.format(DefaultSettings.parse(applied.knownConfigCategories) + ConfigCategory.GRAPHICS),
         )
     }
 
@@ -1497,21 +1511,19 @@ object ContainerUtils {
             val custom = if (customConfig.drives == Container.DEFAULT_DRIVES) customConfig.copy(drives = drives) else customConfig
             custom.copy(defaultCategories = DefaultSettings.ALL)
         } else {
-            // the defaults with this game's drives; Auto resolves with the game's own DX pick (Steam only)
-            val dxAutoPick = if (gameSource == GameSource.STEAM) fetchDxAutoPick(appId) else ""
+            // the defaults with this game's drives; Auto starts on DXVK until a launch reads the game's exe (detectDxAutoPick)
             DefaultSettings.resolveDxAuto(
                 getDefaultContainerData().copy(
                     drives = drives,
                     showFPS = false,
                     defaultCategories = DefaultSettings.ALL,
-                    dxwrapperAutoPick = dxAutoPick,
                 ),
             )
         }
 
         // Apply best config map to containerData if available (full validated config on first run when components exist)
         containerData = if (bestConfigMap != null && bestConfigMap.isNotEmpty()) {
-            applyKnownConfigToContainerData(containerData, bestConfigMap)
+            applyKnownConfigAtCreation(containerData, bestConfigMap)
         } else {
             containerData
         }
@@ -1541,43 +1553,83 @@ object ContainerUtils {
             }
         }
 
+        container.putExtra(EXTRA_DXWRAPPER_AUTO_DETECT, "1")
         // applyToContainer keeps in default mode only the categories that still equal the defaults after the tweaks above
         applyToContainer(context, container, containerData)
         SessionReport.markConfigApplied(container, if (bestConfigMap.isNullOrEmpty()) "default" else "known", bestConfigMatch)
         return container
     }
 
-    /** The wrapper Auto gives a Steam game, from its DirectX version on PCGamingWiki: "vkd3d", "wined3d" or "" (unknown). */
-    private fun fetchDxAutoPick(appId: String): String = runBlocking {
-        try {
-            Timber.i("Fetching DirectX version synchronously for app $appId")
+    /** The exe the launch starts, as each store resolves it: relative to the game folder, a Windows path, Amazon's host path, Steam's "steam" sentinel, or "" when the game cannot launch. */
+    suspend fun launchExecutable(appId: String, container: Container): String = when (extractGameSourceFromContainerId(appId)) {
+        GameSource.STEAM -> SteamService.getLaunchExecutable(appId, container)
+        GameSource.GOG -> GOGService.getLaunchExecutable(appId, container)
+        // "" still means not installed; otherwise the real launch prefers the container's exe (XServerScreen)
+        GameSource.EPIC -> EpicService.getLaunchExecutable(appId).let { if (it.isEmpty()) it else container.executablePath.ifEmpty { it } }
+        GameSource.CUSTOM_GAME -> CustomGameScanner.getLaunchExecutable(container)
+        GameSource.AMAZON -> AmazonService.getLaunchExecutable(appId).let { if (it.isEmpty()) it else container.executablePath.ifEmpty { it } }
+        else -> container.executablePath.ifEmpty { StoreGames.executable(extractGameIdFromContainerId(appId)).orEmpty() }
+    }
 
-            val gameId = extractGameIdFromContainerId(appId)
-            // Create CompletableDeferred to wait for result
-            val deferred = kotlinx.coroutines.CompletableDeferred<Int>()
-
-            // Start the async fetch but wait for it to complete
-            SteamUtils.fetchDirect3DMajor(gameId) { dxVersion ->
-                deferred.complete(dxVersion)
-            }
-
-            // Wait for the result with a timeout
-            val dxVersion = try {
-                withTimeout(10000) { deferred.await() }
-            } catch (e: Exception) {
-                Timber.w(e, "Timeout waiting for DirectX version")
-                -1 // Default on timeout
-            }
-
-            when {
-                dxVersion == 12 -> "vkd3d"
-                dxVersion in 1..8 -> "wined3d"
-                else -> "" // DX9/10/11 or errors
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "Error determining DirectX version: ${e.message}")
-            ""
+    /**
+     * At launch, before the defaults sync: Auto picks VKD3D when the game runs D3D12, read from the imports of the exe
+     * the launch starts. Runs once per container created with [EXTRA_DXWRAPPER_AUTO_DETECT], retried until the exe can be
+     * read; older containers keep their pick ("" = DXVK, as decided when they were made or migrated). An explicit
+     * wrapper stays; its pick is still stored.
+     */
+    suspend fun detectDxAutoPick(container: Container, appId: String) {
+        if (container.getExtra(EXTRA_DXWRAPPER_AUTO_DETECT, "") != "1") return
+        val gameId = extractGameIdFromContainerId(appId)
+        val launchExe = launchExecutable(appId, container)
+        val exePath = if (launchExe == "steam") steamGameExe(container, gameId) else launchExe
+        val exe = launchExeFile(container, exePath)
+        val imports = exe?.let { PeVersionReader.importedDlls(it) }
+        if (exe != null && imports != null) container.putExtra(EXTRA_DXWRAPPER_AUTO_DETECT, null)
+        if (exe == null || imports == null || !usesD3d12(exe, imports)) {
+            Timber.tag("ContainerUtils").d("Auto DX unchanged: exe '%s' resolved=%s, D3D imports %s", exePath, exe != null, imports?.filter { it in D3D_DLLS })
+            if (exe != null && imports != null) container.saveData()
+            return
         }
+        val data = DefaultSettings.resolveDxAuto(
+            DefaultSettings.normalized(toContainerData(container, followDefaults = false)).copy(dxwrapperAutoPick = "vkd3d"),
+        )
+        container.putExtra(EXTRA_DXWRAPPER_AUTO_PICK, data.dxwrapperAutoPick)
+        container.putExtra(EXTRA_DXWRAPPER_AUTO, if (data.dxwrapperAuto) "1" else "0")
+        container.dxWrapper = data.dxwrapper
+        container.saveData()
+        Timber.tag("ContainerUtils").i("Auto DX pick vkd3d from %s; wrapper %s", exe.name, data.dxwrapper)
+    }
+
+    // real and bionic Steam report "steam"; resolve the exe the way XServerScreen launches it
+    private fun steamGameExe(container: Container, gameId: Int): String {
+        val exe = container.executablePath
+        val guiApplaunch = !container.isLaunchBionicSteam && container.isLaunchRealSteam && !container.isLaunchHeadlessSteam &&
+            !isAbsoluteWindowsPath(exe)
+        // bionic, headless and absolute paths run executablePath, which the launch fills from getInstalledExe when empty
+        if (!guiApplaunch) return exe.ifEmpty { SteamService.getInstalledExe(gameId) }
+        // GUI -applaunch runs Steam's default launch option, whatever executablePath holds
+        return SteamService.getWindowsLaunchInfos(gameId).firstOrNull()?.executable.orEmpty().replace('\\', '/').trim('/')
+            .ifEmpty { exe.ifEmpty { SteamService.getInstalledExe(gameId) } }
+    }
+
+    private fun launchExeFile(container: Container, exe: String): File? {
+        if (exe.startsWith("/")) return File(exe).takeIf { it.isFile } // Amazon's resolver gives a host path
+        // as ModDllOverrides.apply: a relative exe resolves against A:, which getOrCreateContainer maps to the game folder
+        val drives = Container.drivesIterator(container.drives).asSequence().associate { it[0] to File(it[1]) }
+        return ModDllOverrides.resolveExecutable(exe, drives, File(container.rootDir, ".wine/drive_c"))
+    }
+
+    private val D3D_DLLS = setOf("d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "ddraw.dll")
+
+    // the exe imports d3d12; or it is a launcher/stub importing no D3D at all and an exe below it does
+    private fun usesD3d12(exe: File, imports: Set<String>): Boolean {
+        if ("d3d12.dll" in imports) return true
+        if (imports.any { it in D3D_DLLS }) return false
+        // shortcut: at most 64 exes 4 levels down (UE's Binaries/Win64, Witcher 3's bin/x64_dx12); upgrade if a deeper layout shows up
+        return exe.parentFile?.walk()?.maxDepth(4)
+            ?.filter { it.extension.equals("exe", ignoreCase = true) && it != exe && it.isFile }
+            ?.take(64)
+            ?.any { PeVersionReader.importedDlls(it)?.contains("d3d12.dll") == true } == true
     }
 
     fun getOrCreateContainer(context: Context, appId: String): Container {

@@ -45,9 +45,7 @@ import java.util.TimeZone
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.name
 import timber.log.Timber
-import okhttp3.*
-import org.json.JSONObject
-import java.net.URLEncoder
+import okhttp3.Protocol
 import java.nio.file.attribute.FileTime
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.setLastModifiedTime
@@ -1548,57 +1546,6 @@ object SteamUtils {
                 )
             }
         }
-    }
-
-    fun fetchDirect3DMajor(steamAppId: Int, callback: (Int) -> Unit) {
-        // Build a single Cargo query: SELECT API.direct3d_versions WHERE steam_appid="<appId>"
-        Timber.i("[DX Fetch] Starting fetchDirect3DMajor for appId=%d", steamAppId)
-        val where = URLEncoder.encode("Infobox_game.Steam_AppID HOLDS \"$steamAppId\"", "UTF-8")
-        val url =
-            "https://pcgamingwiki.com/w/api.php" +
-                    "?action=cargoquery" +
-                    "&tables=Infobox_game,AP" +
-                    "I&join_on=Infobox_game._pageID=API._pageID" +
-                    "&fields=API.Direct3D_versions" +
-                    "&where=$where" +
-                    "&format=json"
-
-        Timber.i("[DX Fetch] Starting fetchDirect3DMajor for query=%s", url)
-
-        http.newCall(Request.Builder().url(url).build()).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) = callback(-1)
-
-            override fun onResponse(call: Call, res: Response) {
-                res.use {
-                    try {
-                        val body = it.body?.string() ?: run { callback(-1); return }
-                        Timber.i("[DX Fetch] Raw body fetchDirect3DMajor for body=%s", body)
-                        val arr = JSONObject(body)
-                            .optJSONArray("cargoquery") ?: run { callback(-1); return }
-
-                        // There should be at most one row; take the first.
-                        val raw = arr.optJSONObject(0)
-                            ?.optJSONObject("title")
-                            ?.optString("Direct3D versions")
-                            ?.trim() ?: ""
-
-                        Timber.i("[DX Fetch] Raw fetchDirect3DMajor for raw=%s", raw)
-
-                        // Extract highest DX major number present.
-                        val dx = Regex("\\b(9|10|11|12)\\b")
-                            .findAll(raw)
-                            .map { it.value.toInt() }
-                            .maxOrNull() ?: -1
-
-                        Timber.i("[DX Fetch] dx fetchDirect3DMajor is dx=%d", dx)
-
-                        callback(dx)
-                    } catch (e: Exception){
-                        callback(-1)
-                    }
-                }
-            }
-        })
     }
 
     /**

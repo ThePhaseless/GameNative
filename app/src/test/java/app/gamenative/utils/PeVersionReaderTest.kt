@@ -94,4 +94,46 @@ class PeVersionReaderTest {
         assertEquals(PeVersionReader.MACHINE_AMD64, truncatedResource!!.machine)
         assertNull(truncatedResource.fileVersion)
     }
+
+    @Test
+    fun readsNormalImportsLowerCased() {
+        val file = temporary.newFile("game.exe").apply {
+            writeBytes(SyntheticPe.build(PeVersionReader.MACHINE_AMD64, imports = listOf("KERNEL32.dll", "D3D12.dll")))
+        }
+
+        assertEquals(setOf("kernel32.dll", "d3d12.dll"), PeVersionReader.importedDlls(file))
+    }
+
+    @Test
+    fun readsDelayLoadImportsOfA32BitImage() {
+        val file = temporary.newFile("game.exe").apply {
+            writeBytes(SyntheticPe.build(PeVersionReader.MACHINE_I386, imports = listOf("kernel32.dll"), delayImports = listOf("d3d12.dll")))
+        }
+
+        assertEquals(setOf("kernel32.dll", "d3d12.dll"), PeVersionReader.importedDlls(file))
+    }
+
+    @Test
+    fun imageWithoutImportsHasNone() {
+        val file = temporary.newFile("game.exe").apply { writeBytes(SyntheticPe.build(PeVersionReader.MACHINE_AMD64)) }
+
+        assertEquals(emptySet<String>(), PeVersionReader.importedDlls(file))
+    }
+
+    @Test
+    fun notAPeImageHasNoImportList() {
+        val file = temporary.newFile("game.exe").apply { writeText("hello") }
+
+        assertNull(PeVersionReader.importedDlls(file))
+    }
+
+    @Test
+    fun importTableOutsideTheSectionsIsSkipped() {
+        val image = SyntheticPe.build(PeVersionReader.MACHINE_AMD64, imports = listOf("d3d12.dll"))
+        // directory 1 RVA of a PE32+ image: DOS header + COFF header + directories at 112 + entry 1
+        byteArrayOf(0x00, 0x00, 0xFF.toByte(), 0x7F).copyInto(image, 0x40 + 24 + 112 + 8)
+        val file = temporary.newFile("game.exe").apply { writeBytes(image) }
+
+        assertEquals(emptySet<String>(), PeVersionReader.importedDlls(file))
+    }
 }

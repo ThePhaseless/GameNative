@@ -2809,6 +2809,14 @@ fun preLaunchApp(
         // Write the current defaults and the newest "always use latest" versions into the container
         // before the fixes below; a temporary override launches exactly what the intent asked for.
         if (!useTemporaryOverride) {
+            // before the sync: the "always use latest" DXVK and VKD3D pickers follow the wrapper this settles
+            if (!bootToContainer) {
+                try {
+                    ContainerUtils.detectDxAutoPick(container, appId)
+                } catch (e: Exception) {
+                    Timber.tag("preLaunchApp").w(e, "Auto DX detection failed")
+                }
+            }
             try {
                 ContainerUtils.syncFollowedSettings(context, container) { label, p ->
                     setLoadingMessage(context.getString(R.string.main_downloading_entry, label))
@@ -2869,14 +2877,7 @@ fun preLaunchApp(
         // When "Open container" is used we boot to desktop/file manager only — skip executable check
         if (!bootToContainer) {
             // Verify we have a launch executable for all platforms before proceeding (fail fast, avoid black screen)
-            val effectiveExe = when (gameSource) {
-                GameSource.STEAM -> SteamService.getLaunchExecutable(appId, container)
-                GameSource.GOG -> GOGService.getLaunchExecutable(appId, container)
-                GameSource.EPIC -> EpicService.getLaunchExecutable(appId)
-                GameSource.CUSTOM_GAME -> CustomGameScanner.getLaunchExecutable(container)
-                GameSource.AMAZON -> AmazonService.getLaunchExecutable(appId)
-                else -> container.executablePath.ifEmpty { StoreGames.executable(gameId).orEmpty() }
-            }
+            val effectiveExe = ContainerUtils.launchExecutable(appId, container)
             if (effectiveExe.isBlank()) {
                 Timber.tag("preLaunchApp").w("Cannot launch $appId: no executable found (game source: $gameSource)")
                 setLoadingDialogVisible(false)

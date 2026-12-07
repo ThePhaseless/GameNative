@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.test.core.app.ApplicationProvider
 import app.gamenative.PrefManager
+import app.gamenative.data.LaunchInfo
+import app.gamenative.enums.OS
+import app.gamenative.enums.OSArch
 import app.gamenative.gamefixes.BionicSteamClientFix
 import app.gamenative.neuralscale.NeuralscaleSettings
 import app.gamenative.neuralscale.persist as persistQuickMenu
@@ -13,11 +16,16 @@ import app.gamenative.optimize.OptimizeApplier
 import app.gamenative.optimize.OptimizeReverter
 import app.gamenative.optimize.PathRoots
 import app.gamenative.optimize.Rung
+import app.gamenative.service.SteamService
 import app.gamenative.ui.screen.support.SupportSuggestionApplier
 import com.winlator.container.Container
 import com.winlator.container.ContainerData
 import com.winlator.core.KeyValueSet
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import java.io.File
+import java.util.EnumSet
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -928,5 +936,231 @@ class ContainerUtilsDefaultModeTest {
         container.putExtra(OptimizeApplier.OUTPUT_RESOLUTION_KEY, if (defaults.gamescopeOutputResolution == "device") "off" else "device")
         ContainerUtils.rejoinDefaultMode(container, setOf(ConfigCategory.GRAPHICS))
         assertFalse(ConfigCategory.GRAPHICS in categories(ContainerUtils.toContainerData(container, followDefaults = false)))
+    }
+
+    // ---- Auto DX detection at launch ----
+
+    private fun gameDir(): File = File.createTempFile("game_", null).apply { delete(); mkdirs() }.also { dirs += it }
+
+    private fun exe(dir: File, path: String, vararg imports: String) = File(dir, path).run {
+        parentFile!!.mkdirs()
+        writeBytes(SyntheticPe.build(PeVersionReader.MACHINE_AMD64, imports = imports.toList()))
+    }
+
+    /** A container createNewContainer made: marked for launch detection. */
+    private fun customContainer(dir: File, exe: String): Container = defaultContainer("CUSTOM_GAME_1").apply {
+        drives = "A:${dir.path}"
+        executablePath = exe
+        putExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "1")
+    }
+
+    /** A: is the game folder, as getOrCreateContainer maps it before detection runs. */
+    private fun steamContainer(dir: File, gui: Boolean): Container = defaultContainer("STEAM_1").apply {
+        drives = "A:${dir.path}"
+        putExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT, "1")
+        executablePath = ""
+        setLaunchBionicSteam(false)
+        setLaunchRealSteam(true)
+        setSteamType(if (gui) Container.STEAM_TYPE_NORMAL else Container.STEAM_TYPE_HEADLESS)
+    }
+
+    /** Witcher 3 on Steam: the default launch option is the DX12 exe, getInstalledExe the DX11 one. */
+    private fun withWitcherSteam(block: (File) -> Unit) {
+        val dir = witcherSteamDir()
+        mockkObject(SteamService.Companion)
+        try {
+            every { SteamService.getAppDirPath(1) } returns dir.path
+            every { SteamService.getWindowsLaunchInfos(1) } returns listOf(
+                LaunchInfo(
+                    executable = "bin\\x64_dx12\\witcher3.exe",
+                    workingDir = "",
+                    description = "",
+                    type = "default",
+                    configOS = EnumSet.of(OS.windows),
+                    configArch = OSArch.Arch64,
+                ),
+            )
+            every { SteamService.getInstalledExe(1) } returns "bin/x64/witcher3.exe"
+            block(dir)
+        } finally {
+            unmockkObject(SteamService.Companion)
+        }
+    }
+
+    private fun detect(c: Container) = runBlocking { ContainerUtils.detectDxAutoPick(c, c.id) }
+
+    private fun pick(c: Container) = c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO_PICK, "<none>")
+
+    @Test
+    fun detect_movesAutoToVkd3dAndGraphicsStaysDefault() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "bin/x64_dx12/game.exe", "kernel32.dll", "d3d12.dll")
+        val container = customContainer(dir, "bin/x64_dx12/game.exe")
+
+        detect(container)
+        sync(container)
+
+        assertEquals("vkd3d", container.dxWrapper)
+        assertEquals("vkd3d", ContainerUtils.dxAutoPick(container))
+        val read = ContainerUtils.toContainerData(container)
+        assertTrue(read.dxwrapperAuto)
+        assertEquals("vkd3d", read.dxwrapper)
+        assertTrue(ConfigCategory.GRAPHICS in categories(read))
+    }
+
+    @Test
+    fun detect_keepsAnExplicitWrapper() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "bin/x64_dx12/game.exe", "d3d12.dll")
+        val container = customContainer(dir, "bin/x64_dx12/game.exe")
+        write(container, ContainerUtils.toContainerData(container).copy(dxwrapper = "wined3d"))
+
+        detect(container)
+
+        assertEquals("wined3d", container.dxWrapper)
+        assertEquals("vkd3d", pick(container))
+        assertFalse(ContainerUtils.toContainerData(container).dxwrapperAuto)
+    }
+
+    @Test
+    fun detect_keepsAMigratedWined3dPick() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d12.dll")
+        val c = preFeatureContainer("CUSTOM_GAME_1").apply {
+            dxWrapper = "wined3d"
+            drives = "A:${dir.path}"
+            executablePath = "game.exe"
+        }
+        ContainerUtils.migrateDefaultMode(listOf(c), ContainerUtils.getDefaultContainerData())
+        assertEquals("wined3d", pick(c))
+        assertEquals("1", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+
+        detect(c)
+
+        assertEquals("wined3d", c.dxWrapper)
+        assertEquals("wined3d", pick(c))
+    }
+
+    @Test
+    fun detect_customGraphicsOnAutoMovesAndStaysAuto() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d12.dll")
+        val container = customContainer(dir, "game.exe")
+        write(container, DefaultSettings.toCustom(ContainerUtils.toContainerData(container), ConfigCategory.GRAPHICS))
+
+        detect(container)
+        write(container, ContainerUtils.toContainerData(container, followDefaults = false))
+
+        assertEquals("vkd3d", container.dxWrapper)
+        assertEquals("1", container.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+    }
+
+    @Test
+    fun detect_aD3D11ExeDecidesAlone() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d11.dll")
+        exe(dir, "bin/x64_dx12/other.exe", "d3d12.dll")
+        val container = customContainer(dir, "game.exe")
+
+        detect(container)
+
+        assertEquals("", pick(container))
+        assertEquals("dxvk", container.dxWrapper)
+        assertFalse(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
+    }
+
+    @Test
+    fun detect_aStubLauncherFindsTheD3D12ExeBelow() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "launcher.exe", "kernel32.dll")
+        exe(dir, "bin/x64_dx12/witcher3.exe", "d3d12.dll")
+        val container = customContainer(dir, "launcher.exe")
+
+        detect(container)
+
+        assertEquals("vkd3d", pick(container))
+    }
+
+    @Test
+    fun detect_anUnresolvedExeChangesNothing() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val container = customContainer(gameDir(), "missing.exe")
+
+        detect(container)
+
+        assertEquals("", pick(container))
+        assertEquals("dxvk", container.dxWrapper)
+        assertTrue(hasExtra(container, ContainerUtils.EXTRA_DXWRAPPER_AUTO_DETECT))
+    }
+
+    @Test
+    fun detect_leavesAnUpstreamDxvkContainerOnDxvk() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d11.dll", "d3d12.dll")
+        val c = preFeatureContainer("CUSTOM_GAME_1").apply {
+            dxWrapper = "dxvk"
+            drives = "A:${dir.path}"
+            executablePath = "game.exe"
+        }
+        ContainerUtils.migrateDefaultMode(listOf(c), ContainerUtils.getDefaultContainerData())
+
+        detect(c)
+
+        assertEquals("dxvk", c.dxWrapper)
+        assertEquals("", pick(c))
+    }
+
+    private fun witcherSteamDir(): File = gameDir().also {
+        exe(it, "bin/x64/witcher3.exe", "d3d11.dll")
+        exe(it, "bin/x64_dx12/witcher3.exe", "d3d12.dll")
+    }
+
+    @Test
+    fun detect_headlessSteamReadsTheExeTheLaunchPersists() = withWitcherSteam { dir ->
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val c = steamContainer(dir, gui = false)
+
+        detect(c)
+
+        assertEquals("", pick(c))
+        assertEquals("dxvk", c.dxWrapper)
+    }
+
+    @Test
+    fun detect_guiSteamReadsTheLaunchConfigExe() = withWitcherSteam { dir ->
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val c = steamContainer(dir, gui = true)
+
+        detect(c)
+
+        assertEquals("vkd3d", pick(c))
+        assertEquals("vkd3d", c.dxWrapper)
+    }
+
+    @Test
+    fun knownConfigAtCreation_aWrapperItNamesTurnsAutoOffAndDetectionKeepsIt() {
+        awaitUntil { PrefManager.dxWrapperAuto }
+        val dir = gameDir()
+        exe(dir, "game.exe", "d3d12.dll")
+        val c = customContainer(dir, "game.exe")
+        val data = ContainerUtils.toContainerData(c)
+        assertTrue(ContainerUtils.applyKnownConfigAtCreation(data, mapOf("execArgs" to "-dx12")).dxwrapperAuto)
+
+        write(c, ContainerUtils.applyKnownConfigAtCreation(data, mapOf("dxwrapper" to "dxvk")))
+        detect(c)
+        sync(c)
+
+        assertEquals("dxvk", c.dxWrapper)
+        assertEquals("0", c.getExtra(ContainerUtils.EXTRA_DXWRAPPER_AUTO, ""))
+        assertEquals("vkd3d", pick(c))
+        assertTrue(ConfigCategory.GRAPHICS in DefaultSettings.parse(known(c)))
+        assertFalse(ConfigCategory.GRAPHICS in categories(ContainerUtils.toContainerData(c)))
     }
 }

@@ -12,6 +12,8 @@ internal object SyntheticPe {
         version: IntArray? = null,
         strings: Map<String, String> = emptyMap(),
         hybrid: Boolean = false,
+        imports: List<String> = emptyList(),
+        delayImports: List<String> = emptyList(),
     ): ByteArray {
         val pe32Plus = machine == PeVersionReader.MACHINE_AMD64 || machine == 0xAA64
         val versionData = version?.let { versionInfo(it, strings) }
@@ -33,6 +35,8 @@ internal object SyntheticPe {
             if (hybrid) le32(0x2000).copyInto(loadConfig, 0xC8)
             section.write(loadConfig)
         }
+        val importTable = importTable(section, imports, 20, 12)
+        val delayImportTable = importTable(section, delayImports, 32, 4)
         val sectionBytes = section.toByteArray()
 
         val optionalSize = if (pe32Plus) 240 else 224
@@ -47,6 +51,14 @@ internal object SyntheticPe {
         if (pe32Plus) {
             le32(SECTION_RVA + loadConfigOffset).copyInto(optional, directories + 10 * 8)
             le32(0x100).copyInto(optional, directories + 10 * 8 + 4)
+        }
+        importTable?.let { (rva, size) ->
+            le32(rva).copyInto(optional, directories + 1 * 8)
+            le32(size).copyInto(optional, directories + 1 * 8 + 4)
+        }
+        delayImportTable?.let { (rva, size) ->
+            le32(rva).copyInto(optional, directories + 13 * 8)
+            le32(size).copyInto(optional, directories + 13 * 8 + 4)
         }
 
         val sectionHeader = ByteArray(40)
@@ -72,6 +84,25 @@ internal object SyntheticPe {
 
     private const val RT_VERSION = 16
     private const val SUBDIRECTORY = 0x80000000.toInt()
+
+    /** Appends descriptors (name RVA at [nameField], plus a zero terminator) and the names; returns the table's (RVA, size). */
+    private fun importTable(section: ByteArrayOutputStream, names: List<String>, stride: Int, nameField: Int): Pair<Int, Int>? {
+        if (names.isEmpty()) return null
+        pad(section)
+        val tableOffset = section.size()
+        val tableSize = (names.size + 1) * stride
+        var nameOffset = tableOffset + tableSize
+        for (name in names) {
+            val descriptor = ByteArray(stride)
+            if (stride == 32) le32(1).copyInto(descriptor, 0) // delay descriptor Attributes: RVA-based
+            le32(SECTION_RVA + nameOffset).copyInto(descriptor, nameField)
+            section.write(descriptor)
+            nameOffset += name.length + 1
+        }
+        section.write(ByteArray(stride))
+        for (name in names) section.write((name + "\u0000").toByteArray(Charsets.US_ASCII))
+        return SECTION_RVA + tableOffset to tableSize
+    }
 
     private fun directory(id: Int, target: Int): ByteArray =
         ByteArray(12) + le16(0) + le16(1) + le32(id) + le32(target)

@@ -3623,5 +3623,5 @@
     <string name="latest_family_desc_oneui">带有 Samsung 修复的 Turnip。适合 Samsung 手机上常规 Turnip 画面撕裂的情况。</string>
     <string name="dx_wrapper_auto">自动</string>
     <string name="dx_wrapper_auto_with">自动（%1$s）</string>
-    <string name="dx_wrapper_auto_description">需要 DirectX 12 的游戏使用 VKD3D，其他游戏使用 DXVK。添加 Steam 游戏时会在 PCGamingWiki 上查询 DirectX 版本；其他游戏使用 DXVK。</string>
+    <string name="dx_wrapper_auto_description">运行 DirectX 12 的游戏使用 VKD3D，其他游戏使用 DXVK。新添加的游戏会在启动时检查是否使用 DirectX 12。</string>
 </resources>

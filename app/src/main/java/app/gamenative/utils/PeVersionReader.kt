@@ -2,10 +2,11 @@ package app.gamenative.utils
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.Locale
 
 /**
  * Reads the COFF machine type and the RT_VERSION resource (VS_FIXEDFILEINFO plus the
- * StringFileInfo strings) of a Windows PE image without loading the whole file.
+ * StringFileInfo strings) of a Windows PE image, and the imported DLL names, without loading the whole file.
  */
 object PeVersionReader {
     const val MACHINE_I386 = 0x14c
@@ -30,26 +31,31 @@ object PeVersionReader {
     private const val SUBDIRECTORY_FLAG = 0x80000000L
     private const val LOAD_CONFIG_DIRECTORY = 10
     private const val CHPE_METADATA_OFFSET_64 = 0xC8
+    private const val IMPORT_DIRECTORY = 1
+    private const val DELAY_IMPORT_DIRECTORY = 13
+    private const val MAX_IMPORTS = 1024
+    private const val MAX_NAME_BYTES = 256
 
     private interface Source {
         val size: Long
         fun bytes(offset: Long, length: Int): ByteArray?
     }
 
-    fun read(file: File): Info? = runCatching {
-        RandomAccessFile(file, "r").use { raf ->
-            parse(object : Source {
-                override val size = raf.length()
-                override fun bytes(offset: Long, length: Int): ByteArray? {
-                    if (offset < 0 || length < 0 || offset + length > size) return null
-                    val out = ByteArray(length)
-                    raf.seek(offset)
-                    raf.readFully(out)
-                    return out
-                }
-            })
+    fun read(file: File): Info? = runCatching { RandomAccessFile(file, "r").use { parse(fileSource(it)) } }.getOrNull()
+
+    /** Lower-case names of the DLLs [file] imports, delay-loaded ones included; null when it is not a readable PE image. */
+    fun importedDlls(file: File): Set<String>? = runCatching { RandomAccessFile(file, "r").use { imports(fileSource(it)) } }.getOrNull()
+
+    private fun fileSource(raf: RandomAccessFile) = object : Source {
+        override val size = raf.length()
+        override fun bytes(offset: Long, length: Int): ByteArray? {
+            if (offset < 0 || length < 0 || offset + length > size) return null
+            val out = ByteArray(length)
+            raf.seek(offset)
+            raf.readFully(out)
+            return out
         }
-    }.getOrNull()
+    }
 
     fun read(image: ByteArray): Info? = runCatching {
         parse(object : Source {
@@ -78,6 +84,44 @@ object PeVersionReader {
         val version = runCatching { versionResource(source, optional, sections, sectionCount) }.getOrNull()
             ?: return Info(machine, null, emptyMap(), hybrid)
         return parseVersionInfo(machine, version).copy(hybrid = hybrid)
+    }
+
+    private fun imports(source: Source): Set<String>? {
+        val dos = source.bytes(0, 64) ?: return null
+        if (dos[0] != 'M'.code.toByte() || dos[1] != 'Z'.code.toByte()) return null
+        val ntOffset = u32(dos, 0x3C)
+        val nt = source.bytes(ntOffset, 24) ?: return null
+        if (u32(nt, 0) != 0x00004550L) return null
+        val sectionCount = u16(nt, 6)
+        val optionalSize = u16(nt, 20)
+        if (sectionCount > MAX_SECTIONS) return null
+        val optional = source.bytes(ntOffset + 24, optionalSize) ?: return null
+        val sections = source.bytes(ntOffset + 24 + optionalSize, sectionCount * 40) ?: return null
+        if (optional.size < 2) return null
+        val (countOffset, directoryOffset) = when (u16(optional, 0)) {
+            0x10b -> 92 to 96
+            0x20b -> 108 to 112
+            else -> return null
+        }
+        val names = LinkedHashSet<String>()
+        // shortcut: VC6-era delay tables hold VAs, not RVAs; their names do not map and are skipped. Upgrade if an old DX game needs it.
+        for ((index, stride, nameField) in listOf(Triple(IMPORT_DIRECTORY, 20, 12), Triple(DELAY_IMPORT_DIRECTORY, 32, 4))) {
+            val entry = directoryOffset + index * 8
+            if (optional.size < entry + 8 || u32(optional, countOffset) <= index) continue
+            val rva = u32(optional, entry)
+            if (rva == 0L) continue
+            val table = rvaToOffset(rva, sections, sectionCount) ?: continue
+            for (i in 0 until MAX_IMPORTS) {
+                val descriptor = source.bytes(table + i.toLong() * stride, stride) ?: break
+                val nameRva = u32(descriptor, nameField)
+                if (nameRva == 0L) break
+                val nameOffset = rvaToOffset(nameRva, sections, sectionCount) ?: continue
+                val raw = source.bytes(nameOffset, minOf(MAX_NAME_BYTES.toLong(), source.size - nameOffset).toInt()) ?: continue
+                val end = raw.indexOf(0).let { if (it < 0) raw.size else it }
+                names.add(String(raw, 0, end, Charsets.US_ASCII).lowercase(Locale.ROOT))
+            }
+        }
+        return names
     }
 
     private fun isHybrid(source: Source, optional: ByteArray, sections: ByteArray, sectionCount: Int): Boolean {
