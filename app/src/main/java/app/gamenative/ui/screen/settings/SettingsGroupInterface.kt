@@ -8,6 +8,8 @@ import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -129,6 +131,7 @@ private fun FrontendSyncResyncButton() {
 }
 
 /** Settings group covering interface preferences: theme, downloads, frontend sync, language, and icons. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsGroupInterface(
     appTheme: AppTheme,
@@ -568,38 +571,52 @@ fun SettingsGroupInterface(
         }
 
         // Unified visual icon picker (affects app and notification icons)
-        var selectedVariant by rememberSaveable { mutableStateOf(if (PrefManager.useAltLauncherIcon || PrefManager.useAltNotificationIcon) 1 else 0) }
+        var selectedVariant by rememberSaveable {
+            mutableStateOf(
+                when {
+                    PrefManager.useMaterialYouLauncherIcon && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> 2
+                    PrefManager.useAltLauncherIcon || PrefManager.useAltNotificationIcon -> 1
+                    else -> 0
+                },
+            )
+        }
+        fun selectIcon(variant: Int) {
+            selectedVariant = variant
+            PrefManager.useAltLauncherIcon = variant == 1
+            PrefManager.useAltNotificationIcon = variant == 1
+            PrefManager.useMaterialYouLauncherIcon = variant == 2
+            IconSwitcher.applyLauncherIcon(context, variant)
+        }
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
                 text = stringResource(R.string.settings_interface_icon_style),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.size(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconVariantCard(
                     label = stringResource(R.string.settings_theme_default),
                     launcherIconRes = R.mipmap.ic_launcher,
                     notificationIconRes = R.drawable.ic_notification,
                     selected = selectedVariant == 0,
-                    onClick = {
-                        selectedVariant = 0
-                        PrefManager.useAltLauncherIcon = false
-                        PrefManager.useAltNotificationIcon = false
-                        IconSwitcher.applyLauncherIcon(context, false)
-                    },
+                    onClick = { selectIcon(0) },
                 )
                 IconVariantCard(
                     label = stringResource(R.string.settings_theme_alternate),
                     launcherIconRes = R.mipmap.ic_launcher_alt,
                     notificationIconRes = R.drawable.ic_notification_alt,
                     selected = selectedVariant == 1,
-                    onClick = {
-                        selectedVariant = 1
-                        PrefManager.useAltLauncherIcon = true
-                        PrefManager.useAltNotificationIcon = true
-                        IconSwitcher.applyLauncherIcon(context, true)
-                    },
+                    onClick = { selectIcon(1) },
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    IconVariantCard(
+                        label = "Material You", // brand name, not translated
+                        launcherIconRes = R.mipmap.ic_launcher_you,
+                        notificationIconRes = R.drawable.ic_notification,
+                        selected = selectedVariant == 2,
+                        onClick = { selectIcon(2) },
+                    )
+                }
             }
         }
     }

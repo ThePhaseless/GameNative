@@ -1,5 +1,22 @@
 package app.gamenative.ui.component.dialog
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,13 +25,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import app.gamenative.R
+import app.gamenative.ui.component.RingTextButton
 import app.gamenative.ui.component.settings.SettingsListDropdown
 import app.gamenative.ui.component.settings.SettingsMenuLink
 import app.gamenative.ui.component.settings.SettingsSwitch
+import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.ui.theme.ThemedAlertDialog
 import app.gamenative.ui.theme.settingsTileColors
 import app.gamenative.ui.theme.settingsTileColorsAlt
+import app.gamenative.ui.util.DialogSound
 import app.gamenative.utils.LatestVersions
 import com.alorma.compose.settings.ui.base.internal.LocalSettingsGroupEnabled
 import com.winlator.core.DefaultVersion
@@ -185,23 +212,97 @@ private fun LatestFamilyPicker(
             onClick = { showInfo = true },
         )
     }
-    // one line per option; the families without a text of their own share one line, except the regular
-    // release line: "Main releases" are not special builds
-    fun isMain(family: String) = family == ":" && key != LatestVersions.WRAPPER
-    val lines = listOfNotNull(componentIntro(key)?.let { stringResource(it) }) + options.indices.mapNotNull { i ->
-        familyDescription(key, options[i])?.takeIf { options[i] != LatestVersions.ANY }?.let { "${labels[i]}: ${stringResource(it)}" }
-    } + listOfNotNull(
-        stringResource(R.string.latest_family_desc_generic)
-            .takeIf { options.any { it != LatestVersions.ANY && !isMain(it) && familyDescription(key, it) == null } },
-        "${stringResource(R.string.latest_family_any)}: ${stringResource(R.string.latest_family_desc_any)}"
-            .takeIf { LatestVersions.ANY in options },
-    )
-    MessageDialog(
-        visible = showInfo,
-        onDismissRequest = { showInfo = false },
-        onConfirmClick = { showInfo = false },
-        confirmBtnText = stringResource(R.string.close),
-        title = stringResource(R.string.latest_family_info_title),
-        message = lines.joinToString("\n\n"),
-    )
+    if (showInfo) {
+        DialogSound()
+        val scroll = rememberScrollState()
+        ThemedAlertDialog(
+            onDismissRequest = { showInfo = false },
+            modifier = Modifier.dialogScrollKeys(scroll),
+            title = { Text(stringResource(R.string.latest_family_info_title)) },
+            text = { Column(Modifier.verticalScroll(scroll)) { LatestFamilyInfo(key, family, ids) } },
+            confirmButton = { RingTextButton(onClick = { showInfo = false }) { Text(stringResource(R.string.close)) } },
+            containerColor = PluviaTheme.dialogContainerColor,
+            titleContentColor = PluviaTheme.dialogTitleColor,
+            textContentColor = PluviaTheme.dialogTextColor,
+        )
+    }
+}
+
+/** The body of "How do the families differ?": the component's lead, a card per family with a text, one for the rest, then Any. */
+@Composable
+internal fun LatestFamilyInfo(key: String, family: String, ids: List<String>) {
+    val options = familyOptions(key, ids)
+    val recommended = recommendedFamily(key, ids)
+
+    // the families without a text of their own share one card, except the regular release line: "Main releases" are not special builds
+    fun isOther(f: String) = f != LatestVersions.ANY && !(f == ":" && key != LatestVersions.WRAPPER) && familyDescription(key, f) == null
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        componentIntro(key)?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodyLarge,
+                color = PluviaTheme.dialogTitleColor,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        options.filter { it != LatestVersions.ANY }.forEach { f ->
+            familyDescription(key, f)?.let {
+                FamilyCard(familyLabel(key, f, ids), stringResource(it), selected = f == family, recommended = f == recommended)
+            }
+        }
+        if (options.any(::isOther)) FamilyCard(null, stringResource(R.string.latest_family_desc_generic), selected = isOther(family))
+        if (LatestVersions.ANY in options) {
+            FamilyCard(
+                stringResource(R.string.latest_family_any),
+                stringResource(R.string.latest_family_desc_any),
+                selected = family == LatestVersions.ANY,
+                caution = true,
+            )
+        }
+    }
+}
+
+/** One family in the info dialog: an optional header ([name] with its marker), the text, and a check when [selected]. */
+@Composable
+private fun FamilyCard(name: String?, text: String, selected: Boolean, recommended: Boolean = false, caution: Boolean = false) {
+    val colors = PluviaTheme.colors
+    val shape = PluviaTheme.shape(12.dp)
+    val fill = if (caution) colors.accentWarning.copy(alpha = 0.12f) else PluviaTheme.dialogTitleColor.copy(alpha = 0.06f)
+    val border = when {
+        selected -> BorderStroke(2.dp, colors.accentPurple)
+        caution -> BorderStroke(1.dp, colors.accentWarning.copy(alpha = 0.5f))
+        else -> null
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(fill)
+            .then(if (border != null) Modifier.border(border, shape) else Modifier)
+            .semantics(mergeDescendants = true) { this.selected = selected }
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (name != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    when {
+                        caution -> Icon(Icons.Rounded.Warning, null, tint = colors.accentWarning, modifier = Modifier.size(18.dp))
+                        recommended -> Icon(Icons.Filled.ThumbUp, null, tint = colors.accentSuccess, modifier = Modifier.size(18.dp))
+                    }
+                    Text(name, style = MaterialTheme.typography.titleSmall, color = PluviaTheme.dialogTitleColor)
+                }
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = if (name != null) Modifier.padding(top = 2.dp) else Modifier)
+        }
+        if (selected) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = stringResource(R.string.selected),
+                tint = colors.accentPurple,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 }

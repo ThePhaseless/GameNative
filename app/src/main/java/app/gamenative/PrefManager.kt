@@ -2011,6 +2011,11 @@ object PrefManager {
         get() = getPref(USE_ALT_NOTIFICATION_ICON, false)
         set(value) = setPref(USE_ALT_NOTIFICATION_ICON, value)
 
+    private val USE_MATERIAL_YOU_LAUNCHER_ICON = booleanPreferencesKey("use_material_you_launcher_icon")
+    var useMaterialYouLauncherIcon: Boolean
+        get() = getPref(USE_MATERIAL_YOU_LAUNCHER_ICON, false)
+        set(value) = setPref(USE_MATERIAL_YOU_LAUNCHER_ICON, value)
+
     // App language preference (empty string means system default)
     private val APP_LANGUAGE = stringPreferencesKey("app_language")
     var appLanguage: String
