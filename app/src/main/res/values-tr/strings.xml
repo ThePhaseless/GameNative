@@ -2290,6 +2290,10 @@
     <string name="option_force_upload_local">Yerel kayıtları yüklemeye zorla</string>
     <string name="option_fetch_game_images">Oyun görsellerini al</string>
     <string name="option_test_graphics">Grafikleri sına</string>
+    <string name="option_test_latency">Gecikmeyi sına</string>
+    <string name="latency_test_run_again">Yeniden çalıştır</string>
+    <string name="latency_test_share">Paylaş</string>
+    <string name="latency_test_hands_off">Test sürerken ekrana veya herhangi bir kumandaya dokunmayın.</string>
     <string name="option_play_with_diagnostics">Tanı çalıştırması</string>
     <string name="option_share_diagnostics">Tanıları paylaş</string>
     <string name="option_export_run_metrics">Son oturumun ölçümlerini dışa aktar</string>

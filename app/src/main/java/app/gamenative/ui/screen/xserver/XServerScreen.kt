@@ -119,6 +119,7 @@ import app.gamenative.display.GamescopeServerComponent
 import app.gamenative.display.GamescopeSettings
 import app.gamenative.events.AndroidEvent
 import app.gamenative.events.SteamEvent
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.enums.Orientation
 import java.util.EnumSet
 import app.gamenative.externaldisplay.ExternalDisplayInputController
@@ -619,7 +620,7 @@ fun XServerScreen(
     appId: String,
     execArgs: String? = null,
     bootToContainer: Boolean,
-    testGraphics: Boolean = false,
+    launchTest: LaunchTest? = null,
     diagnostics: Boolean = false,
     debugRun: Boolean = false,
     isOffline: Boolean = false,
@@ -2694,7 +2695,7 @@ fun XServerScreen(
                                 appId,
                                 execArgs,
                                 bootToContainer,
-                                testGraphics,
+                                launchTest,
                                 diagnostics,
                                 debugRun,
                                 xServerState,
@@ -3469,6 +3470,8 @@ fun XServerScreen(
                     .padding(16.dp),
             )
         }
+
+        if (launchTest == LaunchTest.LATENCY) LatencyTestOverlay(ui.xServerView?.getxServer(), appId, container)
 
         if (manualResumeMode && PluviaApp.isOverlayPaused && !ui.showQuickMenu && !ui.keepPausedForEditor) {
             ManualResumeOverlay(onResume = ::resumeFromManualButton, immersive = immersiveHooks != null)
@@ -4604,7 +4607,7 @@ private fun setupXEnvironment(
     appId: String,
     execArgs: String?,
     bootToContainer: Boolean,
-    testGraphics: Boolean,
+    launchTest: LaunchTest?,
     diagnostics: Boolean,
     debugRun: Boolean,
     xServerState: MutableState<XServerState>,
@@ -4786,7 +4789,7 @@ private fun setupXEnvironment(
         }
 
         gameExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " +
-            getWineStartCommand(context, appId, container, bootToContainer, testGraphics, appLaunchInfo, envVars, guestProgramLauncherComponent, gameSource, offline) +
+            getWineStartCommand(context, appId, container, bootToContainer, launchTest, appLaunchInfo, envVars, guestProgramLauncherComponent, gameSource, offline) +
             (if (finalExecArgs.isNotEmpty()) " $finalExecArgs" else "")
         preInstallCommands = PreInstallSteps.getPreInstallCommands(
             container,
@@ -4803,7 +4806,7 @@ private fun setupXEnvironment(
         if (!container.isLaunchRealSteam && !container.isLaunchBionicSteam) envVars.put("PROTON_DISABLE_LSTEAMCLIENT", "1")
 
         envVars.putAll(container.envVars)
-        if (container.isLoadMods && !bootToContainer && !testGraphics) ModDllOverrides.apply(container, envVars)
+        if (container.isLoadMods && !bootToContainer && launchTest == null) ModDllOverrides.apply(container, envVars)
         StoreLaunch.applyEnvironment(envVars, storeLaunchEnvironment)
         immersiveHooks?.windowsVr?.afterContainerEnvironmentMerged(envVars, container)
         envVars.remove("DXVK_FRAME_RATE")
@@ -4846,7 +4849,7 @@ private fun setupXEnvironment(
         }
         guestProgramLauncherComponent.setPreUnpack {
             // First: the launcher has just stopped every Wine process, and the steps below may start Wine again.
-            if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && !testGraphics) {
+            if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && launchTest == null) {
                 FexCodeCaches.buildBeforeLaunch(context, guestProgramLauncherComponent) { launchCancel.get() }
             }
             unpackExecutableFile(
@@ -4863,7 +4866,7 @@ private fun setupXEnvironment(
             if (container.isLaunchHeadlessSteam && gameSource == GameSource.STEAM && !bootToContainer && !LinuxFexHybrid.isEnabled(container)) {
                 runSteamHostCegPass(appId, imageFs, guestProgramLauncherComponent, onGameLaunchError)
             }
-            if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && !testGraphics) {
+            if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && launchTest == null) {
                 FossilizeManager.prepareBeforeLaunch(context, container, guestProgramLauncherComponent) { launchCancel.get() }
             }
             if (preInstallCommands.isNotEmpty()) {
@@ -5203,7 +5206,7 @@ private fun getWineStartCommand(
     appId: String,
     container: Container,
     bootToContainer: Boolean,
-    testGraphics: Boolean,
+    launchTest: LaunchTest?,
     appLaunchInfo: LaunchInfo?,
     envVars: EnvVars,
     guestProgramLauncherComponent: GuestProgramLauncherComponent,
@@ -5243,8 +5246,11 @@ private fun getWineStartCommand(
         }
     }
 
-    val args = if (testGraphics) {
+    val args = if (launchTest == LaunchTest.GRAPHICS) {
         "\"Z:/opt/apps/TestD3D.exe\""
+    } else if (launchTest == LaunchTest.LATENCY) {
+        FileUtils.copy(context, "LatencyProbe.exe", File(tempDir, "LatencyProbe.exe"))
+        "\"C:/windows/temp/LatencyProbe.exe\""
     } else if (bootToContainer) {
         "\"wfm.exe\""
     } else if (isGOGGame) {

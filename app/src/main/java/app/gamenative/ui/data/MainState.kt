@@ -3,6 +3,7 @@ package app.gamenative.ui.data
 import app.gamenative.data.BootAdItem
 import app.gamenative.enums.AppTheme
 import app.gamenative.ui.enums.ConnectionState
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.screen.PluviaScreen
 import com.materialkolor.PaletteStyle
 
@@ -21,7 +22,7 @@ data class MainState(
     val launchedAppId: String = "",
     val execArgs: String? = null,
     val bootToContainer: Boolean = false,
-    val testGraphics: Boolean = false,
+    val launchTest: LaunchTest? = null,
     val diagnostics: Boolean = false,
     val debugRun: Boolean = false,
     val showBootingSplash: Boolean = false,

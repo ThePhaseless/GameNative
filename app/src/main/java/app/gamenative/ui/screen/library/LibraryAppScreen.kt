@@ -190,6 +190,7 @@ import app.gamenative.ui.data.DownloadDisplayDetails
 import app.gamenative.ui.data.GameDisplayInfo
 import app.gamenative.ui.data.developerAndYear
 import app.gamenative.ui.enums.AppOptionMenuType
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.internal.fakeAppInfo
 import app.gamenative.ui.screen.library.appscreen.AmazonAppScreen
 import app.gamenative.ui.screen.library.appscreen.CustomGameAppScreen
@@ -943,7 +944,7 @@ private fun StoreReviewCard(
 fun AppScreen(
     libraryItem: LibraryItem,
     onClickPlay: (Boolean) -> Unit,
-    onTestGraphics: () -> Unit,
+    onLaunchTest: (LaunchTest) -> Unit,
     onPlayWithDiagnostics: () -> Unit,
     onAiDebugRun: () -> Unit,
     onBack: () -> Unit,
@@ -964,7 +965,7 @@ fun AppScreen(
     screenModel.Content(
         libraryItem = libraryItem,
         onClickPlay = onClickPlay,
-        onTestGraphics = onTestGraphics,
+        onLaunchTest = onLaunchTest,
         onPlayWithDiagnostics = onPlayWithDiagnostics,
         onAiDebugRun = onAiDebugRun,
         onBack = onBack,

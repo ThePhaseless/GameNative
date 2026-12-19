@@ -414,7 +414,7 @@ private fun startDebugRun(
     trackGameLaunched(context, appId)
     viewModel.setLaunchedAppId(appId)
     viewModel.setBootToContainer(false)
-    viewModel.setTestGraphics(false)
+    viewModel.setLaunchTest(null)
     viewModel.setDiagnostics(false)
     viewModel.setDebugRun(true)
     val offline = isLaunchOffline(isOffline)
@@ -441,6 +441,7 @@ private fun relaunchUbisoft(
 ) {
     viewModel.setLaunchedAppId(appId)
     viewModel.setBootToContainer(false)
+    viewModel.setLaunchTest(null)
     preLaunchApp(
         context = context,
         appId = appId,
@@ -580,6 +581,7 @@ fun PluviaMain(
             trackGameLaunched(context, resolvedAppId)
             viewModel.setLaunchedAppId(resolvedAppId)
             viewModel.setBootToContainer(false)
+            viewModel.setLaunchTest(null)
             scope.launch(Dispatchers.IO) {
                 val gameSource = ContainerUtils.extractGameSourceFromContainerId(resolvedAppId)
                 // resolveIntentLaunch already gave Steam its chance to log in
@@ -2281,7 +2283,7 @@ fun PluviaMain(
                             trackGameLaunched(context, appId)
                             viewModel.setLaunchedAppId(appId)
                             viewModel.setBootToContainer(asContainer)
-                            viewModel.setTestGraphics(false)
+                            viewModel.setLaunchTest(null)
                             viewModel.setDiagnostics(false)
                             viewModel.setDebugRun(false)
                             val offline = isLaunchOffline(isOffline)
@@ -2298,10 +2300,10 @@ fun PluviaMain(
                                 bootToContainer = asContainer,
                             )
                         },
-                        onTestGraphics = { appId ->
+                        onLaunchTest = { appId, test ->
                             viewModel.setLaunchedAppId(appId)
                             viewModel.setBootToContainer(true)
-                            viewModel.setTestGraphics(true)
+                            viewModel.setLaunchTest(test)
                             viewModel.setDiagnostics(false)
                             viewModel.setDebugRun(false)
                             val offline = isLaunchOffline(isOffline)
@@ -2322,7 +2324,7 @@ fun PluviaMain(
                             trackGameLaunched(context, appId)
                             viewModel.setLaunchedAppId(appId)
                             viewModel.setBootToContainer(false)
-                            viewModel.setTestGraphics(false)
+                            viewModel.setLaunchTest(null)
                             viewModel.setDiagnostics(true)
                             viewModel.setDebugRun(false)
                             val offline = isLaunchOffline(isOffline)
@@ -2418,7 +2420,7 @@ fun PluviaMain(
                         appId = state.launchedAppId,
                         execArgs = state.execArgs,
                         bootToContainer = state.bootToContainer,
-                        testGraphics = state.testGraphics,
+                        launchTest = state.launchTest,
                         diagnostics = state.diagnostics,
                         debugRun = state.debugRun,
                         isOffline = xServerIsOffline,

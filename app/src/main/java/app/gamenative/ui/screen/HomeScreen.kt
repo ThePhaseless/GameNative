@@ -18,6 +18,7 @@ import app.gamenative.ui.component.LocalBarBlur
 import app.gamenative.ui.component.barBlurSource
 import app.gamenative.ui.component.rememberBarBlurState
 import app.gamenative.ui.enums.HomeDestination
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.model.HomeViewModel
 import app.gamenative.ui.screen.downloads.HomeDownloadsScreen
 import app.gamenative.ui.screen.library.HomeLibraryScreen
@@ -30,7 +31,7 @@ fun HomeScreen(
     onChat: (Long) -> Unit,
     onClickExit: () -> Unit,
     onClickPlay: (String, Boolean) -> Unit,
-    onTestGraphics: (String) -> Unit,
+    onLaunchTest: (String, LaunchTest) -> Unit,
     onPlayWithDiagnostics: (String) -> Unit,
     onAiDebugRun: (String) -> Unit,
     onLogout: () -> Unit,
@@ -54,7 +55,7 @@ fun HomeScreen(
         when (homeState.currentDestination) {
             HomeDestination.Library -> HomeLibraryScreen(
                 onClickPlay = onClickPlay,
-                onTestGraphics = onTestGraphics,
+                onLaunchTest = onLaunchTest,
                 onPlayWithDiagnostics = onPlayWithDiagnostics,
                 onAiDebugRun = onAiDebugRun,
                 onNavigateRoute = onNavigateRoute,
@@ -67,7 +68,7 @@ fun HomeScreen(
             HomeDestination.Downloads -> HomeDownloadsScreen(
                 onBack = { viewModel.onDestination(HomeDestination.Library) },
                 onClickPlay = onClickPlay,
-                onTestGraphics = onTestGraphics,
+                onLaunchTest = onLaunchTest,
                 onPlayWithDiagnostics = onPlayWithDiagnostics,
                 onAiDebugRun = onAiDebugRun,
             )
@@ -98,7 +99,7 @@ private fun Preview_HomeScreenContent() {
         HomeScreen(
             onChat = {},
             onClickPlay = { _, _ -> },
-            onTestGraphics = { },
+            onLaunchTest = { _, _ -> },
             onPlayWithDiagnostics = { },
             onAiDebugRun = { },
             onLogout = {},

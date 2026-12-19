@@ -2282,6 +2282,10 @@
     <string name="option_force_upload_local">Примусово вивантажити локальні збереження</string>
     <string name="option_fetch_game_images">Отримати зображення гри</string>
     <string name="option_test_graphics">Перевірити графіку</string>
+    <string name="option_test_latency">Перевірити затримку</string>
+    <string name="latency_test_run_again">Запустити знову</string>
+    <string name="latency_test_share">Поділитися</string>
+    <string name="latency_test_hands_off">Не торкайтеся екрана й контролерів під час тесту.</string>
     <string name="option_manage_dlc">Керувати DLC</string>
     <string name="option_manage_workshop">Керувати Workshop</string>
     <!-- HLTB (How Long To Beat) -->

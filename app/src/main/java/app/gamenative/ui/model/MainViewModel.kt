@@ -35,6 +35,7 @@ import app.gamenative.utils.ConversionTracker
 import app.gamenative.utils.CustomGameScanner
 import app.gamenative.ui.data.MainState
 import app.gamenative.ui.enums.ConnectionState
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.screen.PluviaScreen
 import app.gamenative.ui.screen.support.SupportAppliedRun
 import app.gamenative.utils.BootProgress
@@ -630,8 +631,8 @@ class MainViewModel @Inject constructor(
         _state.update { it.copy(bootToContainer = value) }
     }
 
-    fun setTestGraphics(value: Boolean) {
-        _state.update { it.copy(testGraphics = value) }
+    fun setLaunchTest(value: LaunchTest?) {
+        _state.update { it.copy(launchTest = value) }
     }
 
     fun setDiagnostics(value: Boolean) {
@@ -653,7 +654,7 @@ class MainViewModel @Inject constructor(
         PrefManager.hasAttemptedGameLaunch = true
         // Show booting splash before launching the app
         viewModelScope.launch {
-            _state.value.takeIf { !it.debugRun && !it.bootToContainer && !it.testGraphics && !it.diagnostics }?.let {
+            _state.value.takeIf { !it.debugRun && !it.bootToContainer && it.launchTest == null && !it.diagnostics }?.let {
                 withContext(Dispatchers.IO) { SupportAppliedRun.pending(context, appId) }?.let { pending ->
                     DebugRunParamsHolder.set(appId, pending.run)
                     setDebugRun(true)

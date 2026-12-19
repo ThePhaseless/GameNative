@@ -90,6 +90,7 @@ import app.gamenative.ui.component.ringSelectable
 import app.gamenative.ui.data.DownloadItemState
 import app.gamenative.ui.data.DownloadItemStatus
 import app.gamenative.ui.data.DownloadsState
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.model.DownloadsViewModel
 import app.gamenative.ui.screen.library.components.LibraryDetailPane
 import app.gamenative.ui.screen.settings.ContainerStorageManagerContent
@@ -121,7 +122,7 @@ private enum class DownloadsSection(
 fun HomeDownloadsScreen(
     onBack: () -> Unit = {},
     onClickPlay: (String, Boolean) -> Unit,
-    onTestGraphics: (String) -> Unit,
+    onLaunchTest: (String, LaunchTest) -> Unit,
     onPlayWithDiagnostics: (String) -> Unit,
     onAiDebugRun: (String) -> Unit,
     viewModel: DownloadsViewModel = hiltViewModel(),
@@ -178,9 +179,9 @@ fun HomeDownloadsScreen(
                     onClickPlay(libraryItem.appId, useBoxArt)
                 }
             },
-            onTestGraphics = {
+            onLaunchTest = { test ->
                 selectedLibraryItem?.let { libraryItem ->
-                    onTestGraphics(libraryItem.appId)
+                    onLaunchTest(libraryItem.appId, test)
                 }
             },
             onPlayWithDiagnostics = {

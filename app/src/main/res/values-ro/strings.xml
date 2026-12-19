@@ -2230,6 +2230,10 @@
     <string name="option_force_upload_local">Forțează încărcarea salvărilor locale</string>
     <string name="option_fetch_game_images">Preia imaginile jocului</string>
     <string name="option_test_graphics">Testează grafica</string>
+    <string name="option_test_latency">Testează latența</string>
+    <string name="latency_test_run_again">Rulează din nou</string>
+    <string name="latency_test_share">Distribuie</string>
+    <string name="latency_test_hands_off">Nu atinge ecranul sau vreun controller cât timp rulează testul.</string>
     <string name="option_manage_dlc">Gestionează DLC</string>
     <string name="option_manage_workshop">Gestionează Workshop</string>
     <!-- HLTB (How Long To Beat) -->

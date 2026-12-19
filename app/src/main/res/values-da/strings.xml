@@ -2122,6 +2122,10 @@
     <string name="option_force_upload_local">Gennemtving upload af lokale gemfiler</string>
     <string name="option_fetch_game_images">Hent spilbilleder</string>
     <string name="option_test_graphics">Test grafik</string>
+    <string name="option_test_latency">Test latens</string>
+    <string name="latency_test_run_again">Kør igen</string>
+    <string name="latency_test_share">Del</string>
+    <string name="latency_test_hands_off">Rør ikke skærmen eller nogen controller, mens testen kører.</string>
     <string name="option_manage_dlc">Administrér DLC</string>
     <string name="option_manage_workshop">Administrér Workshop</string>
     <!-- HLTB (How Long To Beat) -->

@@ -67,6 +67,7 @@ import app.gamenative.ui.data.AppMenuOption
 import app.gamenative.ui.data.Achievement
 import app.gamenative.ui.data.GameDisplayInfo
 import app.gamenative.ui.enums.AppOptionMenuType
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.screen.library.components.toggleFavorite
 import app.gamenative.ui.theme.DialogDefaultFocus
 import app.gamenative.ui.theme.PluviaTheme
@@ -537,13 +538,25 @@ abstract class BaseAppScreen {
     protected open fun getTestGraphicsOption(
         context: Context,
         libraryItem: LibraryItem,
-        onTestGraphics: () -> Unit,
+        onLaunchTest: (LaunchTest) -> Unit,
     ): AppMenuOption? {
         return AppMenuOption(
             AppOptionMenuType.TestGraphics,
             onClick = {
-                onTestGraphicsClick(context, libraryItem, onTestGraphics)
+                onTestGraphicsClick(context, libraryItem) { onLaunchTest(LaunchTest.GRAPHICS) }
             },
+        )
+    }
+
+    @Composable
+    protected open fun getTestLatencyOption(
+        context: Context,
+        libraryItem: LibraryItem,
+        onLaunchTest: (LaunchTest) -> Unit,
+    ): AppMenuOption? {
+        return AppMenuOption(
+            AppOptionMenuType.TestLatency,
+            onClick = { onLaunchTest(LaunchTest.LATENCY) },
         )
     }
 
@@ -1036,9 +1049,9 @@ abstract class BaseAppScreen {
     protected open fun onTestGraphicsClick(
         context: Context,
         libraryItem: LibraryItem,
-        onTestGraphics: () -> Unit,
+        onLaunch: () -> Unit,
     ) {
-        onTestGraphics()
+        onLaunch()
     }
 
     /**
@@ -1387,7 +1400,7 @@ abstract class BaseAppScreen {
         onEditContainer: () -> Unit,
         onBack: () -> Unit,
         onClickPlay: (Boolean) -> Unit,
-        onTestGraphics: () -> Unit,
+        onLaunchTest: (LaunchTest) -> Unit,
         onPlayWithDiagnostics: () -> Unit,
         onAiDebugRun: () -> Unit,
         exportFrontendLauncher: ActivityResultLauncher<String>,
@@ -1402,7 +1415,8 @@ abstract class BaseAppScreen {
         if (isInstalled) {
             // Options only available when game is installed
             getRunContainerOption(context, libraryItem, onClickPlay)?.let { menuOptions.add(it) }
-            getTestGraphicsOption(context, libraryItem, onTestGraphics)?.let { menuOptions.add(it) }
+            getTestGraphicsOption(context, libraryItem, onLaunchTest)?.let { menuOptions.add(it) }
+            getTestLatencyOption(context, libraryItem, onLaunchTest)?.let { menuOptions.add(it) }
             getPlayWithDiagnosticsOption(context, libraryItem, onPlayWithDiagnostics)?.let { menuOptions.add(it) }
             getAiDebugRunOption(context, libraryItem, onAiDebugRun)?.let { menuOptions.add(it) }
             getShareDiagnosticsOption(context, libraryItem)?.let { menuOptions.add(it) }
@@ -1475,7 +1489,7 @@ abstract class BaseAppScreen {
     fun Content(
         libraryItem: LibraryItem,
         onClickPlay: (Boolean) -> Unit,
-        onTestGraphics: () -> Unit,
+        onLaunchTest: (LaunchTest) -> Unit,
         onPlayWithDiagnostics: () -> Unit,
         onAiDebugRun: () -> Unit,
         onBack: () -> Unit,
@@ -2030,7 +2044,7 @@ abstract class BaseAppScreen {
             onEditContainer,
             onBack,
             onClickPlay,
-            onTestGraphics,
+            onLaunchTest,
             onPlayWithDiagnostics,
             onAiDebugRun,
             exportFrontendLauncher,

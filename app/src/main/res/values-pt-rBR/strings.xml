@@ -2122,6 +2122,10 @@
     <string name="option_force_upload_local">Forçar upload dos saves locais</string>
     <string name="option_fetch_game_images">Buscar imagens do jogo</string>
     <string name="option_test_graphics">Testar gráficos</string>
+    <string name="option_test_latency">Testar latência</string>
+    <string name="latency_test_run_again">Executar novamente</string>
+    <string name="latency_test_share">Compartilhar</string>
+    <string name="latency_test_hands_off">Não toque na tela nem em nenhum controle durante o teste.</string>
     <string name="option_manage_dlc">Gerenciar DLC</string>
     <string name="option_manage_workshop">Gerenciar Workshop</string>
     <!-- HLTB (How Long To Beat) -->

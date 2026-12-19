@@ -29,12 +29,17 @@ import com.winlator.xserver.events.PresentCompleteNotify;
 import com.winlator.xserver.events.PresentIdleNotify;
 
 import java.io.IOException;
+import java.util.function.Consumer;
 
 public class PresentExtension implements Extension {
     public static final byte MAJOR_OPCODE = -103;
     public enum Kind { PIXMAP, MSC_NOTIFY }
     public enum Mode { COPY, FLIP, SKIP }
 
+    /** Set only while the latency test runs; other sessions pay one volatile read per present. */
+    public static volatile Consumer<Drawable> frameProbe;
+    /** True on the presenting thread while the GL copy below fires the window content listeners for a frame frameProbe already saw. */
+    public static final ThreadLocal<Boolean> frameProbeSeen = new ThreadLocal<>();
     private final SparseArray<Event> events = new SparseArray<>();
     private SyncExtension syncExtension;
     private byte firstEventId = 0;
@@ -313,6 +318,8 @@ public class PresentExtension implements Extension {
 
         final Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
         if (pixmap == null) throw new BadPixmap(pixmapId);
+        Consumer<Drawable> probe = frameProbe;
+        if (probe != null) probe.accept(pixmap.drawable);
 
         Drawable content = window.getContent();
         int contentDepth = content.visual.depth;
@@ -352,8 +359,13 @@ public class PresentExtension implements Extension {
                 else sendIdleNotify(window, pixmap, serial, idleFence);
             } else {
                 // GL Renderer
-                content.copyArea((short)0, (short)0, xOff, yOff,
-                        pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
+                if (probe != null) frameProbeSeen.set(Boolean.TRUE);
+                try {
+                    content.copyArea((short)0, (short)0, xOff, yOff,
+                            pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
+                } finally {
+                    if (probe != null) frameProbeSeen.remove();
+                }
                 sendCompleteNotify(window, serial, Kind.PIXMAP, Mode.COPY, ust, msc);
                 if (targetFps > 0) scheduleIdleNotify(window, pixmap, serial, idleFence, targetFps, vr);
                 else sendIdleNotify(window, pixmap, serial, idleFence);

@@ -2194,6 +2194,10 @@
     <string name="option_get_support">获取支持</string>
     <string name="option_submit_feedback">提交反馈</string>
     <string name="option_test_graphics">测试图形渲染</string>
+    <string name="option_test_latency">测试延迟</string>
+    <string name="latency_test_run_again">再次运行</string>
+    <string name="latency_test_share">分享</string>
+    <string name="latency_test_hands_off">测试运行期间请勿触摸屏幕或任何控制器。</string>
     <string name="option_fetch_game_images">获取游戏封面</string>
 
     <!-- 容器配置：自定义分辨率 -->

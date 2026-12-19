@@ -1,0 +1,325 @@
+package app.gamenative.ui.screen.xserver
+
+import java.nio.ByteBuffer
+
+// Pure logic for the "Test latency" run: frame classification, matching, stats, probe-log parsing and the report.
+
+enum class LatencyPath(val label: String, val probeSource: String) {
+    KEY("keyboard", "key"),
+    MOUSE("mouse", "mouse"),
+    GAMEPAD("gamepad", "pad"),
+}
+
+object LatencyFrame {
+    const val WHITE_MIN = 200
+    const val BLACK_MAX = 55
+
+    // Sample points in quarters of width and height: centre, then the four quadrant centres.
+    private val POINTS = listOf(2 to 2, 1 to 1, 3 to 1, 1 to 3, 3 to 3)
+
+    fun probeSized(width: Int, height: Int, screenW: Int, screenH: Int): Boolean =
+        width.toLong() * height * 2 >= screenW.toLong() * screenH
+
+    /** true when all 5 samples are white, false when all are black, null when mixed or unreadable. */
+    fun level(data: ByteBuffer?, rowPixels: Int, width: Int, height: Int): Boolean? {
+        if (data == null) return null
+        var white = 0
+        var black = 0
+        for ((qx, qy) in POINTS) {
+            val x = width * qx / 4
+            val y = height * qy / 4
+            val index = (y.toLong() * rowPixels + x) * 4
+            if (index < 0 || index + 3 >= data.limit()) return null // limit <= capacity; absolute get throws past limit
+            val i = index.toInt()
+            val brightness = ((data.get(i).toInt() and 0xFF) + (data.get(i + 1).toInt() and 0xFF) + (data.get(i + 2).toInt() and 0xFF)) / 3
+            if (brightness >= WHITE_MIN) white++ else if (brightness <= BLACK_MAX) black++
+        }
+        return when {
+            white == POINTS.size -> true
+            black == POINTS.size -> false
+            else -> null
+        }
+    }
+}
+
+data class Counters(val presents: Int, val small: Int, val unreadable: Int, val mixed: Int, val levelFrames: Int) {
+    operator fun minus(other: Counters) = Counters(
+        presents - other.presents,
+        small - other.small,
+        unreadable - other.unreadable,
+        mixed - other.mixed,
+        levelFrames - other.levelFrames,
+    )
+}
+
+/** Fed from the frame thread, read from the runner; t1 is stamped on the frame thread so polling never adds latency. */
+class LatencySampler {
+    private var presents = 0
+    private var small = 0
+    private var unreadable = 0
+    private var mixed = 0
+    private var levelFrames = 0
+    private var pendingExpected: Boolean? = null
+    private var pendingT0 = 0L
+    private var result: Long? = null
+
+    @get:Synchronized
+    var lastLevel: Boolean? = null
+        private set
+
+    @Synchronized
+    fun onFrame(probeSized: Boolean, readable: Boolean, level: Boolean?, nowNs: Long) {
+        presents++
+        if (!probeSized) { small++; return }
+        if (!readable) { unreadable++; return }
+        if (level == null) { mixed++; return }
+        levelFrames++
+        lastLevel = level
+        if (pendingExpected == level && result == null) result = nowNs - pendingT0
+    }
+
+    @Synchronized
+    fun arm(expected: Boolean, t0: Long) {
+        pendingExpected = expected
+        pendingT0 = t0
+        result = null
+    }
+
+    @Synchronized
+    fun take(): Long? = result?.also { disarm() }
+
+    @Synchronized
+    fun disarm() {
+        pendingExpected = null
+        pendingT0 = 0L
+        result = null
+    }
+
+    @Synchronized
+    fun snapshot() = Counters(presents, small, unreadable, mixed, levelFrames)
+}
+
+data class LatencyStats(val count: Int, val medianMs: Double, val p95Ms: Double, val minMs: Double, val maxMs: Double)
+
+fun medianOf(values: List<Double>): Double? {
+    if (values.isEmpty()) return null
+    val s = values.sorted()
+    val mid = s.size / 2
+    return if (s.size % 2 == 1) s[mid] else (s[mid - 1] + s[mid]) / 2
+}
+
+// Nearest rank ceil(0.95*n) in integer math, so float rounding cannot shift the rank.
+private fun p95(sorted: List<Double>) = sorted[(95 * sorted.size + 99) / 100 - 1]
+
+fun latencyStats(ns: List<Long>): LatencyStats? {
+    if (ns.isEmpty()) return null
+    val ms = ns.map { it / 1e6 }.sorted()
+    return LatencyStats(ms.size, medianOf(ms)!!, p95(ms), ms.first(), ms.last())
+}
+
+/** [measured] is false for edges the host could not time (no host channel, or a release after a missed press). */
+data class EdgeSample(val path: LatencyPath, val level: Boolean, val injectNs: Long, val detectNs: Long?, val measured: Boolean = true)
+
+data class PathResult(val path: LatencyPath, val edges: List<EdgeSample>, val skipped: String?, val frames: Counters, val elapsedMs: Long)
+
+fun PathResult.frameMs(): Double? = if (frames.presents == 0) null else elapsedMs.toDouble() / frames.presents
+
+data class ProbeEvent(val qpcInput: Long, val qpcPresent: Long, val source: String, val level: Boolean)
+
+data class ProbeLog(
+    val qpf: Long,
+    val render: String?,
+    val xinput: String?,
+    val size: String?,
+    val events: List<ProbeEvent>,
+    val focusChanges: List<Boolean>,
+    val padsSeen: Set<Int>,
+    val errors: List<String>,
+)
+
+private fun flag(s: String): Boolean? = when (s) {
+    "1" -> true
+    "0" -> false
+    else -> null
+}
+
+/**
+ * Header, P and X come from the whole text (written once per probe start, so they sit before the offset on reruns);
+ * E and F only from lines starting at char index >= [eventsFrom]. Decode the file as ISO_8859_1 so chars equal bytes.
+ */
+fun parseProbeLog(text: String, eventsFrom: Int = 0): ProbeLog {
+    val from = if (eventsFrom > text.length) 0 else eventsFrom
+    var qpf = 0L
+    var render: String? = null
+    var xinput: String? = null
+    var size: String? = null
+    val events = mutableListOf<ProbeEvent>()
+    val focus = mutableListOf<Boolean>()
+    val pads = mutableSetOf<Int>()
+    val errors = mutableListOf<String>()
+    var start = 0
+    while (start < text.length) {
+        val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+        val line = text.substring(start, end).trimEnd('\r')
+        val inSlice = start >= from
+        start = end + 1
+        if (line.startsWith("# LatencyProbe ")) {
+            val fields = line.split(' ').mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+            qpf = fields["qpf"]?.toLongOrNull() ?: continue
+            render = fields["render"]
+            xinput = fields["xinput"]
+            size = fields["size"]
+            continue
+        }
+        val parts = line.split(' ')
+        when (parts[0]) {
+            "P" -> parts.getOrNull(2)?.toIntOrNull()?.takeIf { parts.size == 3 && parts[1].toLongOrNull() != null }?.let { pads.add(it) }
+            "X" -> if (parts.size >= 3 && parts[1].toLongOrNull() != null) errors.add(line.substringAfter(' ').substringAfter(' '))
+            "F" -> if (inSlice && parts.size == 3 && parts[1].toLongOrNull() != null) flag(parts[2])?.let { focus.add(it) }
+            "E" -> if (inSlice && parts.size == 5) {
+                val input = parts[1].toLongOrNull()
+                val present = parts[2].toLongOrNull()
+                val level = flag(parts[4])
+                if (input != null && present != null && level != null) events.add(ProbeEvent(input, present, parts[3], level))
+            }
+        }
+    }
+    return ProbeLog(qpf, render, xinput, size, events, focus, pads, errors)
+}
+
+fun ProbeLog.renderMs(source: String): List<Double> =
+    if (qpf <= 0) emptyList() else events.filter { it.source == source }.map { (it.qpcPresent - it.qpcInput) * 1000.0 / qpf }
+
+fun pairedProbeEvents(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath): List<Pair<EdgeSample, ProbeEvent>>? {
+    if (probe.qpf <= 0) return null
+    val host = edges.filter { it.path == path }
+    val guest = probe.events.filter { it.source == path.probeSource }
+    return if (host.size == guest.size) host.zip(guest) else null
+}
+
+fun clockOffsetsMs(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath): List<Double>? =
+    pairedProbeEvents(edges, probe, path)?.map { (e, p) -> p.qpcInput * 1000.0 / probe.qpf - e.injectNs / 1e6 }
+
+/** Meaningful only when [sharedClockBase] holds. */
+fun probePresentAfterInjectMs(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath): List<Double>? =
+    pairedProbeEvents(edges, probe, path)?.map { (e, p) -> p.qpcPresent * 1000.0 / probe.qpf - e.injectNs / 1e6 }
+
+/** The probe cannot see input before the host injects it, nor after the host sees the frame. */
+fun sharedClockBase(offsetMedianMs: Double?, hostMedianMs: Double?): Boolean =
+    offsetMedianMs != null && hostMedianMs != null && offsetMedianMs >= 0.0 && offsetMedianMs <= hostMedianMs
+
+private fun PathResult.hostStats(): LatencyStats? = latencyStats(edges.mapNotNull { e -> e.detectNs?.let { it - e.injectNs } })
+
+private fun fmt(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+
+fun latencyHints(results: List<PathResult>, total: Counters, probe: ProbeLog?, envStarted: Boolean, probeExeExists: Boolean): List<String> {
+    val hints = mutableListOf<String>()
+    if (probe == null) {
+        hints += when {
+            !envStarted -> "Wine environment did not start within 10 min (setup still running or failed)"
+            !probeExeExists -> "Probe exe missing in C:/windows/temp: asset copy failed"
+            else -> "Probe did not start within 10 min (no latency_probe.log header)"
+        }
+    }
+    if (total.presents == 0) hints += "No frames reached the host hooks (renderer path not covered)"
+    if (total.presents > 0 && total.levelFrames + total.mixed == 0) {
+        hints += "Frames not CPU-readable (SurfaceFlinger/ASR renderer?): only probe-side timings are valid; switch renderer to Vulkan or OpenGL"
+    }
+    if (probe != null) {
+        for (r in results.filter { it.skipped == null }) {
+            val label = r.path.label
+            val probeEvents = probe.events.count { it.source == r.path.probeSource }
+            val hostStats = r.hostStats()
+            if (probeEvents == 0) {
+                hints += "$label: probe saw no input (focus or injection problem; focus changes: ${probe.focusChanges.size})"
+            }
+            if (hostStats == null && r.frames.levelFrames > 0 && probeEvents > 0) {
+                hints += "$label: probe reacted but host readback never changed (stale CPU mapping on this GPU?)"
+            }
+            val presentAfter = probePresentAfterInjectMs(r.edges, probe, r.path)
+            val frameMs = r.frameMs()
+            if (sharedClockBase(clockOffsetsMs(r.edges, probe, r.path)?.let(::medianOf), hostStats?.medianMs) &&
+                presentAfter != null && frameMs != null
+            ) {
+                val lag = hostStats!!.medianMs - medianOf(presentAfter)!!
+                if (lag > 2 * frameMs) {
+                    hints += "$label: host readback lags the probe's Present by ${fmt(lag)} ms (> 2 frames of ${fmt(frameMs)} ms; readback may be stale, numbers too high)"
+                }
+            }
+        }
+        if (results.any { it.path == LatencyPath.GAMEPAD && it.skipped == null } && probe.padsSeen.isEmpty()) {
+            hints += "Probe never saw a gamepad (xinput=${probe.xinput})"
+        }
+    }
+    return hints
+}
+
+fun formatLatencyReport(
+    header: List<Pair<String, String>>,
+    results: List<PathResult>,
+    total: Counters,
+    probe: ProbeLog?,
+    hints: List<String>,
+    elapsedSec: Double,
+    rawProbeLog: String = "",
+): String = buildString {
+    appendLine("GameNative latency test")
+    header.forEach { (k, v) -> appendLine("$k: $v") }
+    appendLine("scope: host input injection -> guest frame handed to host (Present / window update). Excludes touch digitizer, Android input dispatch, host compositing and scanout.")
+    val perSec = if (elapsedSec > 0) fmt(total.presents / elapsedSec) else "n/a"
+    appendLine("frames total: presents=${total.presents} ($perSec/s) small=${total.small} unreadable=${total.unreadable} mixed=${total.mixed} level=${total.levelFrames}")
+    for (r in results) {
+        val label = r.path.label
+        if (r.skipped != null) {
+            appendLine("$label  skipped: ${r.skipped}")
+            continue
+        }
+        val detected = r.edges.count { it.detectNs != null }
+        val unmeasured = r.edges.count { !it.measured }
+        val timeouts = r.edges.count { it.measured && it.detectNs == null }
+        val frameMs = r.frameMs()?.let { "${fmt(it)}ms/frame" } ?: "n/a ms/frame"
+        val s = r.hostStats()
+        val stats = s?.let { "median=${fmt(it.medianMs)} p95=${fmt(it.p95Ms)} min=${fmt(it.minMs)} max=${fmt(it.maxMs)} ms" } ?: "no detections"
+        appendLine("$label  injected=${r.edges.size} detected=$detected timeouts=$timeouts unmeasured=$unmeasured frames=${r.frames.presents} level=${r.frames.levelFrames} ($frameMs)  $stats")
+    }
+    val ran = results.filter { it.skipped == null }
+    if (probe != null) {
+        for (r in ran) {
+            val render = probe.renderMs(r.path.probeSource)
+            val rs = render.takeIf { it.isNotEmpty() }?.let {
+                val sorted = it.sorted()
+                "median=${fmt(medianOf(sorted)!!)} p95=${fmt(p95(sorted))} ms"
+            } ?: "no events"
+            appendLine("${r.path.label} probe render (input seen -> Present returned): n=${render.size} $rs")
+        }
+        for (r in ran) {
+            val label = r.path.label
+            val offsets = clockOffsetsMs(r.edges, probe, r.path)
+            if (offsets == null || offsets.isEmpty()) {
+                val probeCount = probe.events.count { it.source == r.path.probeSource }
+                appendLine("$label offset: n/a (edge count host=${r.edges.size} probe=$probeCount)")
+                continue
+            }
+            val offMedian = medianOf(offsets)
+            val shared = sharedClockBase(offMedian, r.hostStats()?.medianMs)
+            appendLine(
+                "$label probe-host offset ms: median=${fmt(offMedian!!)} min=${fmt(offsets.min())} max=${fmt(offsets.max())} " +
+                    "(shared base: ${if (shared) "yes" else "no"}; offset = transport into the guest)",
+            )
+            if (shared) {
+                probePresentAfterInjectMs(r.edges, probe, r.path)?.let(::medianOf)?.let { appendLine("$label probe Present after inject: median=${fmt(it)} ms") }
+            }
+        }
+    }
+    appendLine("hints:")
+    if (hints.isEmpty()) appendLine("  none") else hints.forEach { appendLine("  $it") }
+    appendLine("samples:")
+    for (r in results) {
+        for (e in r.edges) {
+            val lat = e.detectNs?.let { fmt((it - e.injectNs) / 1e6) } ?: if (e.measured) "timeout" else "unmeasured"
+            appendLine("${r.path.label} ${if (e.level) 1 else 0} ${e.injectNs} ${e.detectNs ?: "-"} $lat")
+        }
+    }
+    appendLine("probe log:")
+    append(rawProbeLog)
+}

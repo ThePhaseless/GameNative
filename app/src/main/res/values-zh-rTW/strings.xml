@@ -2196,6 +2196,10 @@
     <string name="option_get_support">取得支援</string>
     <string name="option_submit_feedback">提交意見回饋</string>
     <string name="option_test_graphics">測試繪圖渲染</string>
+    <string name="option_test_latency">測試延遲</string>
+    <string name="latency_test_run_again">再次執行</string>
+    <string name="latency_test_share">分享</string>
+    <string name="latency_test_hands_off">測試執行期間請勿觸碰螢幕或任何控制器。</string>
     <string name="option_fetch_game_images">取得遊戲封面</string>
 
     <string name="container_config_custom_resolution_title">設定自訂解析度</string>

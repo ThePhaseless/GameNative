@@ -33,6 +33,7 @@ enum class AppOptionMenuType(@StringRes val title: Int) {
     ForceUploadLocal(R.string.option_force_upload_local),
     FetchSteamGridDBImages(R.string.option_fetch_game_images),
     TestGraphics(R.string.option_test_graphics),
+    TestLatency(R.string.option_test_latency),
     PlayWithDiagnostics(R.string.option_play_with_diagnostics),
     ShareDiagnostics(R.string.option_share_diagnostics),
     ExportRunMetrics(R.string.option_export_run_metrics),

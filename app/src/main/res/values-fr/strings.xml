@@ -2270,6 +2270,10 @@
     <string name="option_force_upload_local">Forcer l\'envoi des sauvegardes locales</string>
     <string name="option_fetch_game_images">Récupérer les images du jeu</string>
     <string name="option_test_graphics">Tester les graphismes</string>
+    <string name="option_test_latency">Tester la latence</string>
+    <string name="latency_test_run_again">Relancer</string>
+    <string name="latency_test_share">Partager</string>
+    <string name="latency_test_hands_off">Ne touchez ni l\'écran ni aucune manette pendant le test.</string>
     <string name="option_manage_dlc">Gérer les DLC</string>
     <string name="option_manage_workshop">Gérer le Workshop</string>
     <!-- HLTB (How Long To Beat) -->

@@ -110,6 +110,7 @@ import app.gamenative.ui.components.rememberCustomGameFolderPicker
 import app.gamenative.ui.components.requestPermissionsForPath
 import app.gamenative.ui.data.LibraryState
 import app.gamenative.ui.enums.AppFilter
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.enums.LibraryTab
 import app.gamenative.ui.enums.PaneType
 import app.gamenative.ui.enums.SortOption
@@ -155,7 +156,7 @@ import android.os.SystemClock
 fun HomeLibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
     onClickPlay: (String, Boolean) -> Unit,
-    onTestGraphics: (String) -> Unit,
+    onLaunchTest: (String, LaunchTest) -> Unit,
     onPlayWithDiagnostics: (String) -> Unit,
     onAiDebugRun: (String) -> Unit,
     onNavigateRoute: (String) -> Unit,
@@ -182,7 +183,7 @@ fun HomeLibraryScreen(
         onSearchQuery = viewModel::onSearchQuery,
         onRefresh = viewModel::onRefresh,
         onClickPlay = onClickPlay,
-        onTestGraphics = onTestGraphics,
+        onLaunchTest = onLaunchTest,
         onPlayWithDiagnostics = onPlayWithDiagnostics,
         onAiDebugRun = onAiDebugRun,
         onNavigateRoute = onNavigateRoute,
@@ -231,7 +232,7 @@ private fun LibraryScreenContent(
     onIsSearching: (Boolean) -> Unit,
     onSearchQuery: (String) -> Unit,
     onClickPlay: (String, Boolean) -> Unit,
-    onTestGraphics: (String) -> Unit,
+    onLaunchTest: (String, LaunchTest) -> Unit,
     onPlayWithDiagnostics: (String) -> Unit,
     onAiDebugRun: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -1445,9 +1446,9 @@ private fun LibraryScreenContent(
                         onClickPlay(libraryItem.appId, it)
                     }
                 },
-                onTestGraphics = {
+                onLaunchTest = { test ->
                     selectedLibraryItem?.let { libraryItem ->
-                        onTestGraphics(libraryItem.appId)
+                        onLaunchTest(libraryItem.appId, test)
                     }
                 },
                 onPlayWithDiagnostics = {
@@ -1858,7 +1859,7 @@ private fun Preview_LibraryScreenContent() {
                 state = state.copy(modalBottomSheet = !currentState)
             },
             onClickPlay = { _, _ -> },
-            onTestGraphics = { },
+            onLaunchTest = { _, _ -> },
             onPlayWithDiagnostics = { },
             onAiDebugRun = { },
             onRefresh = { },

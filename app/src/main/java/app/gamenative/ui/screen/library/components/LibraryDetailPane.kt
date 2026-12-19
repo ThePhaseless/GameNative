@@ -18,6 +18,7 @@ import app.gamenative.data.RecommendedGame
 import app.gamenative.data.gog.GogRecommendationsRepository
 import app.gamenative.ui.data.LibraryState
 import app.gamenative.ui.enums.AppFilter
+import app.gamenative.ui.enums.LaunchTest
 import app.gamenative.ui.screen.library.AppScreen
 import app.gamenative.ui.screen.library.RecommendedGameScreen
 import app.gamenative.ui.theme.PluviaTheme
@@ -28,7 +29,7 @@ import java.util.EnumSet
 internal fun LibraryDetailPane(
     libraryItem: LibraryItem?,
     onClickPlay: (Boolean) -> Unit,
-    onTestGraphics: () -> Unit,
+    onLaunchTest: (LaunchTest) -> Unit,
     onPlayWithDiagnostics: () -> Unit,
     onAiDebugRun: () -> Unit,
     onBack: () -> Unit,
@@ -104,7 +105,7 @@ internal fun LibraryDetailPane(
             AppScreen(
                 libraryItem = libraryItem,
                 onClickPlay = onClickPlay,
-                onTestGraphics = onTestGraphics,
+                onLaunchTest = onLaunchTest,
                 onPlayWithDiagnostics = onPlayWithDiagnostics,
                 onAiDebugRun = onAiDebugRun,
                 onBack = onBack,
@@ -131,7 +132,7 @@ private fun Preview_LibraryDetailPane() {
                 gameSource = GameSource.STEAM,
             ),
             onClickPlay = { },
-            onTestGraphics = { },
+            onLaunchTest = { _ -> },
             onPlayWithDiagnostics = { },
             onAiDebugRun = { },
             onBack = { },
