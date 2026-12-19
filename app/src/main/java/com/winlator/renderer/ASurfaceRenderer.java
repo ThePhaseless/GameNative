@@ -103,6 +103,9 @@ public class ASurfaceRenderer implements WindowManager.OnWindowModificationListe
     }
 
     public interface ScanoutFrameListener {
+        /** A GPU frame handed to SurfaceFlinger, tagged 1, 2, ... while a listener is set. */
+        void onFramePushed(int windowId, int tag, long pushTimeNs);
+        /** SurfaceFlinger's transaction-complete callback for that tag (SF compat mode only), stamped on arrival here. */
         void onFrameLatched(int windowId, int serial, long presentTimeNs);
     }
 
@@ -122,9 +125,11 @@ public class ASurfaceRenderer implements WindowManager.OnWindowModificationListe
     }
 
     private volatile ScanoutFrameListener scanoutFrameListener = null;
+    private final AtomicInteger scanoutTag = new AtomicInteger();
     public void setScanoutFrameListener(ScanoutFrameListener listener) {
         this.scanoutFrameListener = listener;
     }
+    public ScanoutFrameListener getScanoutFrameListener() { return scanoutFrameListener; }
 
     @androidx.annotation.Keep
     public void onScanoutFrameComplete(long packed) {
@@ -504,8 +509,12 @@ public class ASurfaceRenderer implements WindowManager.OnWindowModificationListe
             if (drawable.getTexture() instanceof AHBImage g) {
                 long ahbPtr = g.getHardwareBufferPtr();
                 if (ahbPtr != 0) {
+                    ScanoutFrameListener l = scanoutFrameListener;
+                    // Only the latency test sets a listener; without one the serial stays as before (0) and native does nothing new.
+                    int tag = l != null ? scanoutTag.incrementAndGet() : xSerial;
+                    if (l != null) l.onFramePushed(windowId, tag, System.nanoTime());
                     // Need to match ahbImage needsRBSwap() for swap R/B
-                    nativeSetWindowBuffer(windowId, ahbPtr, -1, windowId, xSerial, null, -1, sfCompatMode);
+                    nativeSetWindowBuffer(windowId, ahbPtr, -1, windowId, tag, null, -1, sfCompatMode);
                     if (hudRef != null) hudRef.update();
                 }
             }

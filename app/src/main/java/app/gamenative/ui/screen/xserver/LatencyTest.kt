@@ -211,11 +211,95 @@ fun probePresentAfterInjectMs(edges: List<EdgeSample>, probe: ProbeLog, path: La
 fun sharedClockBase(offsetMedianMs: Double?, hostMedianMs: Double?): Boolean =
     offsetMedianMs != null && offsetMedianMs >= 0.0 && offsetMedianMs <= (hostMedianMs ?: 1000.0)
 
+data class FramePush(val windowId: Int, val tag: Int, val ns: Long)
+
+/** completes: SurfaceFlinger transaction-complete arrival time by [scanoutKey]. */
+data class ScanoutLog(val pushes: List<FramePush>, val completes: Map<Long, Long>)
+
+fun scanoutKey(windowId: Int, tag: Int) = (windowId.toLong() shl 32) or (tag.toLong() and 0xFFFFFFFFL)
+
+/** Fed by ASurfaceRenderer.ScanoutFrameListener: pushes on X client threads, completes on a SurfaceFlinger binder thread. */
+class ScanoutRecorder {
+    private val pushes = ArrayList<FramePush>()
+    private val completes = HashMap<Long, Long>()
+
+    // Tag 0: a frame pushed while no listener was set.
+    @Synchronized
+    fun onPush(windowId: Int, tag: Int, ns: Long) {
+        if (tag != 0) pushes += FramePush(windowId, tag, ns)
+    }
+
+    @Synchronized
+    fun onComplete(windowId: Int, tag: Int, ns: Long) {
+        if (tag != 0) completes.putIfAbsent(scanoutKey(windowId, tag), ns)
+    }
+
+    @Synchronized
+    fun snapshot() = ScanoutLog(pushes.toList(), completes.toMap())
+}
+
+/** The probe window (most GPU pushes; the probe presents ~100/s full screen), its pushes by time. */
+fun ScanoutLog.probeWindowPushes(): List<FramePush> {
+    val window = pushes.groupingBy { it.windowId }.eachCount().maxByOrNull { it.value }?.key ?: return emptyList()
+    return pushes.filter { it.windowId == window }.sortedBy { it.ns }
+}
+
+fun pushIntervalMedianMs(pushes: List<FramePush>): Double? = medianOf(pushes.zipWithNext { a, b -> (b.ns - a.ns) / 1e6 })
+
+data class ScreenTimes(
+    val toCompleteNs: List<Long>,
+    val compositorNs: List<Long>,
+    val gapNs: List<Long>,
+    val noPush: Int,
+    val noCallback: Int,
+)
+
+/**
+ * Meaningful only when [sharedClockBase] holds. Pairs each probe Present to the first probe-window push after it:
+ * usually early (an older frame still queued in the guest), rarely one frame late.
+ */
+fun screenTimes(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log: ScanoutLog): ScreenTimes? {
+    val pairs = pairedProbeEvents(edges, probe, path) ?: return null
+    val pushes = log.probeWindowPushes()
+    val toComplete = mutableListOf<Long>()
+    val compositor = mutableListOf<Long>()
+    val gap = mutableListOf<Long>()
+    var noPush = 0
+    var noCallback = 0
+    for ((e, p) in pairs) {
+        val presentNs = (p.qpcPresent * 1e9 / probe.qpf).toLong()
+        val push = pushes.firstOrNull { it.ns >= presentNs }
+        if (push == null) {
+            noPush++
+            continue
+        }
+        val done = log.completes[scanoutKey(push.windowId, push.tag)]
+        if (done == null) {
+            noCallback++
+            continue
+        }
+        toComplete += done - e.injectNs
+        compositor += done - push.ns
+        gap += push.ns - presentNs
+    }
+    return ScreenTimes(toComplete, compositor, gap, noPush, noCallback)
+}
+
 private fun PathResult.hostStats(): LatencyStats? = latencyStats(edges.mapNotNull { e -> e.detectNs?.let { it - e.injectNs } })
 
 private fun fmt(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
 
-fun latencyHints(results: List<PathResult>, total: Counters, probe: ProbeLog?, envStarted: Boolean, probeExeExists: Boolean): List<String> {
+private fun statsText(s: LatencyStats?, none: String) =
+    s?.let { "median=${fmt(it.medianMs)} p95=${fmt(it.p95Ms)} min=${fmt(it.minMs)} max=${fmt(it.maxMs)} ms" } ?: none
+
+fun latencyHints(
+    results: List<PathResult>,
+    total: Counters,
+    probe: ProbeLog?,
+    envStarted: Boolean,
+    probeExeExists: Boolean,
+    scanout: ScanoutLog? = null,
+): List<String> {
     val hints = mutableListOf<String>()
     if (probe == null) {
         hints += when {
@@ -254,6 +338,15 @@ fun latencyHints(results: List<PathResult>, total: Counters, probe: ProbeLog?, e
             hints += "Probe never saw a gamepad (xinput=${probe.xinput})"
         }
     }
+    if (scanout != null && scanout.pushes.isEmpty()) {
+        hints += "SurfaceFlinger: no GPU frames pushed during the run (probe drawn by GDI/CPU path?): to SF complete n/a"
+    }
+    if (scanout != null && scanout.pushes.isNotEmpty() && scanout.completes.isEmpty()) {
+        hints += "SurfaceFlinger: no transaction-complete callbacks for ${scanout.pushes.size} pushed frames: " +
+            "with Compatibility Mode off (see header) this renderer attaches none, " +
+            "so turn on Compatibility Mode (SurfaceFlinger renderer) in the container's Graphics settings; " +
+            "with it on, the callback API is missing on this Android"
+    }
     return hints
 }
 
@@ -265,12 +358,30 @@ fun formatLatencyReport(
     hints: List<String>,
     elapsedSec: Double,
     rawProbeLog: String = "",
+    scanout: ScanoutLog? = null,
 ): String = buildString {
     appendLine("GameNative latency test")
     header.forEach { (k, v) -> appendLine("$k: $v") }
-    appendLine("scope: host input injection -> guest frame handed to host (Present / window update). Excludes touch digitizer, Android input dispatch, host compositing and scanout.")
+    appendLine(
+        "scope: host input injection -> guest frame handed to host (Present / window update). " +
+            "Excludes touch digitizer, Android input dispatch, host compositing and scanout. " +
+            "'to SF complete' (SurfaceFlinger renderer, SF compat on) adds compositing " +
+            "up to SurfaceFlinger's transaction-complete callback, stamped on arrival in the app " +
+            "(includes callback delivery; not panel scanout). It is paired to the first frame pushed after the probe's Present, " +
+            "so it is an estimate that is usually low by the guest's frame queue (one or more frames; see ms/push) " +
+            "and rarely one frame high.",
+    )
     val perSec = if (elapsedSec > 0) fmt(total.presents / elapsedSec) else "n/a"
     appendLine("frames total: presents=${total.presents} ($perSec/s) small=${total.small} unreadable=${total.unreadable} mixed=${total.mixed} level=${total.levelFrames}")
+    if (scanout == null) {
+        appendLine("scanout: n/a")
+    } else {
+        val w = scanout.probeWindowPushes()
+        appendLine(
+            "scanout: pushed=${scanout.pushes.size} callbacks=${scanout.completes.size} probe window=${w.firstOrNull()?.windowId ?: "-"} " +
+                "pushes=${w.size} (${pushIntervalMedianMs(w)?.let(::fmt) ?: "n/a"} ms/push)",
+        )
+    }
     for (r in results) {
         val label = r.path.label
         if (r.skipped != null) {
@@ -281,8 +392,7 @@ fun formatLatencyReport(
         val unmeasured = r.edges.count { !it.measured }
         val timeouts = r.edges.count { it.measured && it.detectNs == null }
         val frameMs = r.frameMs()?.let { "${fmt(it)}ms/frame" } ?: "n/a ms/frame"
-        val s = r.hostStats()
-        val stats = s?.let { "median=${fmt(it.medianMs)} p95=${fmt(it.p95Ms)} min=${fmt(it.minMs)} max=${fmt(it.maxMs)} ms" } ?: "no detections"
+        val stats = statsText(r.hostStats(), "no detections")
         appendLine("$label  injected=${r.edges.size} detected=$detected timeouts=$timeouts unmeasured=$unmeasured frames=${r.frames.presents} level=${r.frames.levelFrames} ($frameMs)  $stats")
     }
     val ran = results.filter { it.skipped == null }
@@ -301,6 +411,7 @@ fun formatLatencyReport(
             if (offsets == null || offsets.isEmpty()) {
                 val probeCount = probe.events.count { it.source == r.path.probeSource }
                 appendLine("$label offset: n/a (edge count host=${r.edges.size} probe=$probeCount)")
+                if (scanout != null) appendLine("$label to SF complete: n/a (no paired events)")
                 continue
             }
             val offMedian = medianOf(offsets)
@@ -311,6 +422,20 @@ fun formatLatencyReport(
             )
             if (shared) {
                 probePresentAfterInjectMs(r.edges, probe, r.path)?.let(::medianOf)?.let { appendLine("$label probe Present after inject: median=${fmt(it)} ms") }
+            }
+            if (scanout == null) continue
+            if (!shared) {
+                appendLine("$label to SF complete: n/a (no shared clock base)")
+                continue
+            }
+            screenTimes(r.edges, probe, r.path, scanout)?.let {
+                appendLine(
+                    "$label to SF complete (inject -> SurfaceFlinger complete): " +
+                        "n=${it.toCompleteNs.size} ${statsText(latencyStats(it.toCompleteNs), "no samples")}; " +
+                        "compositor (pushed -> complete): ${statsText(latencyStats(it.compositorNs), "no samples")}; " +
+                        "gap Present -> next push median=${medianOf(it.gapNs.map { g -> g / 1e6 })?.let(::fmt) ?: "n/a"} ms; " +
+                        "no push=${it.noPush} no callback=${it.noCallback}",
+                )
             }
         }
     }

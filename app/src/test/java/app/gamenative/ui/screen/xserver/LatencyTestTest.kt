@@ -255,4 +255,116 @@ class LatencyTestTest {
         assertTrue(text, text.contains("keyboard 0 2000 - unmeasured"))
         assertTrue(text, text.endsWith("probe log:\n# LatencyProbe 1 qpf=1000000000\n"))
     }
+
+    @Test
+    fun scanoutRecorderDropsUntaggedKeepsFirstCompleteAndSnapshotsACopy() {
+        val r = ScanoutRecorder()
+        r.onPush(7, 0, 1)
+        r.onComplete(7, 0, 1)
+        r.onPush(7, 1, 2)
+        r.onComplete(7, 1, 5)
+        r.onComplete(7, 1, 6)
+        val s = r.snapshot()
+        assertEquals(listOf(FramePush(7, 1, 2)), s.pushes)
+        assertEquals(mapOf(scanoutKey(7, 1) to 5L), s.completes)
+        r.onPush(7, 2, 10)
+        r.onComplete(7, 2, 11)
+        assertEquals(1, s.pushes.size)
+        assertEquals(1, s.completes.size)
+    }
+
+    @Test
+    fun probeWindowIsTheMajorityWindowSortedByTime() {
+        val log = ScanoutLog(listOf(FramePush(7, 3, 30), FramePush(9, 1, 5), FramePush(7, 1, 10), FramePush(7, 2, 20)), emptyMap())
+        assertEquals(listOf(10L, 20L, 30L), log.probeWindowPushes().map { it.ns })
+        assertEquals(setOf(7), log.probeWindowPushes().map { it.windowId }.toSet())
+        assertEquals(emptyList<FramePush>(), ScanoutLog(emptyList(), emptyMap()).probeWindowPushes())
+    }
+
+    @Test
+    fun pushIntervalMedian() {
+        val pushes = listOf(0L, 10L, 20L, 40L).mapIndexed { i, ms -> FramePush(7, i + 1, ms * 1_000_000) }
+        assertEquals(10.0, pushIntervalMedianMs(pushes)!!, 1e-9)
+        assertNull(pushIntervalMedianMs(listOf(FramePush(7, 1, 0))))
+        assertNull(pushIntervalMedianMs(emptyList()))
+    }
+
+    // Three key edges at 0, 100 and 200 ms; the probe saw each 5 ms later and presented 10 ms after the inject.
+    private val scanoutEdges = edges(LatencyPath.KEY, 0L to null, 100_000_000L to null, 200_000_000L to null)
+    private val scanoutProbe = probeOf(
+        ProbeEvent(5_000_000, 10_000_000, "key", true),
+        ProbeEvent(105_000_000, 110_000_000, "key", false),
+        ProbeEvent(205_000_000, 210_000_000, "key", true),
+    )
+
+    /** Probe window 7: a push 1 ns before the first Present, one 2 ms after it (complete at 20 ms), one after the second Present. */
+    private fun scanoutLog(secondComplete: Boolean = false): ScanoutLog {
+        val pushes = listOf(
+            FramePush(7, 1, 9_999_999),
+            FramePush(9, 2, 10_000_000), // another window at the Present instant
+            FramePush(7, 3, 12_000_000),
+            FramePush(7, 4, 112_000_000),
+        )
+        val completes = mutableMapOf(scanoutKey(7, 1) to 15_000_000L, scanoutKey(9, 2) to 10_500_000L, scanoutKey(7, 3) to 20_000_000L)
+        if (secondComplete) completes[scanoutKey(7, 4)] = 118_000_000L
+        return ScanoutLog(pushes, completes)
+    }
+
+    @Test
+    fun screenTimesPairsEachPresentToTheNextProbeWindowPush() {
+        val t = screenTimes(scanoutEdges, scanoutProbe, LatencyPath.KEY, scanoutLog())!!
+        assertEquals(listOf(20_000_000L), t.toCompleteNs)
+        assertEquals(listOf(8_000_000L), t.compositorNs)
+        assertEquals(listOf(2_000_000L), t.gapNs)
+        assertEquals(1, t.noCallback) // push at 112 ms has no complete
+        assertEquals(1, t.noPush) // nothing after the Present at 210 ms
+        assertNull(screenTimes(scanoutEdges.take(2), scanoutProbe, LatencyPath.KEY, scanoutLog()))
+    }
+
+    @Test
+    fun reportScanoutLines() {
+        fun report(edges: List<EdgeSample>, probe: ProbeLog, scanout: ScanoutLog?) = formatLatencyReport(
+            emptyList(),
+            listOf(PathResult(LatencyPath.KEY, edges, null, Counters(100, 0, 100, 0, 0), 1000)),
+            Counters(100, 0, 100, 0, 0),
+            probe,
+            emptyList(),
+            1.0,
+            scanout = scanout,
+        )
+        val none = report(scanoutEdges, scanoutProbe, null)
+        assertTrue(none, none.contains("\nscanout: n/a\n"))
+        assertFalse(none, none.contains("keyboard to SF complete"))
+
+        val text = report(scanoutEdges, scanoutProbe, scanoutLog(secondComplete = true))
+        assertTrue(text, text.contains("scanout: pushed=4 callbacks=4 probe window=7 pushes=3 (51.00 ms/push)"))
+        assertTrue(
+            text,
+            text.contains(
+                "keyboard to SF complete (inject -> SurfaceFlinger complete): n=2 median=19.00 p95=20.00 min=18.00 max=20.00 ms; " +
+                    "compositor (pushed -> complete): median=7.00 p95=8.00 min=6.00 max=8.00 ms; " +
+                    "gap Present -> next push median=2.00 ms; no push=1 no callback=0",
+            ),
+        )
+
+        val mismatch = report(scanoutEdges.take(2), scanoutProbe, scanoutLog())
+        assertTrue(mismatch, mismatch.contains("keyboard to SF complete: n/a (no paired events)"))
+
+        // Probe clock 5 s ahead of the host: no shared base.
+        val farProbe = scanoutProbe.copy(events = scanoutProbe.events.map { it.copy(qpcInput = it.qpcInput + 5_000_000_000) })
+        val noBase = report(scanoutEdges, farProbe, scanoutLog())
+        assertTrue(noBase, noBase.contains("keyboard to SF complete: n/a (no shared clock base)"))
+    }
+
+    @Test
+    fun scanoutHints() {
+        fun hints(scanout: ScanoutLog?) =
+            latencyHints(emptyList(), frames, probeOf(), true, true, scanout).filter { it.startsWith("SurfaceFlinger:") }
+        assertTrue(hints(ScanoutLog(emptyList(), emptyMap())).single().startsWith("SurfaceFlinger: no GPU frames pushed during the run"))
+        val noCallbacks = hints(ScanoutLog(listOf(FramePush(7, 1, 0), FramePush(7, 2, 1)), emptyMap())).single()
+        assertTrue(noCallbacks, noCallbacks.startsWith("SurfaceFlinger: no transaction-complete callbacks for 2 pushed frames"))
+        assertTrue(noCallbacks, noCallbacks.contains("Compatibility Mode (SurfaceFlinger renderer) in the container's Graphics settings"))
+        assertTrue(hints(scanoutLog()).isEmpty())
+        assertTrue(hints(null).isEmpty())
+    }
 }

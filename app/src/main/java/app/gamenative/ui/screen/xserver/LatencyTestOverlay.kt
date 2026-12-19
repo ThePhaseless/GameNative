@@ -37,6 +37,7 @@ import app.gamenative.R
 import com.winlator.container.Container
 import com.winlator.inputcontrols.ExternalController
 import com.winlator.inputcontrols.GamepadState
+import com.winlator.renderer.ASurfaceRenderer
 import com.winlator.renderer.NativeTexture
 import com.winlator.winhandler.WinHandler
 import com.winlator.xserver.Drawable
@@ -159,6 +160,7 @@ private suspend fun runLatencyTest(
         add("android" to Build.VERSION.RELEASE)
         add("renderer" to (xServer.renderer?.javaClass?.simpleName ?: "none"))
         add("asr" to Drawable.IS_ASR().toString())
+        if (xServer.renderer is ASurfaceRenderer) add("sf compatibility mode" to container.sfCompatMode.toString())
         add("screen" to xServer.screenInfo.toString())
         add("container variant" to container.containerVariant.orEmpty())
         add("graphics driver" to "${container.graphicsDriver} ${container.graphicsDriverVersion}")
@@ -209,6 +211,13 @@ private suspend fun runLatencyTest(
     var padTouched = false
     var phase = "start"
     var cancelled = false
+    val asr = xServer.renderer as? ASurfaceRenderer
+    val scanout = ScanoutRecorder()
+    // One object, compared at cleanup ("Run again" may already have installed its own).
+    val scanoutListener = object : ASurfaceRenderer.ScanoutFrameListener {
+        override fun onFramePushed(windowId: Int, tag: Int, pushTimeNs: Long) = scanout.onPush(windowId, tag, pushTimeNs)
+        override fun onFrameLatched(windowId: Int, serial: Int, presentTimeNs: Long) = scanout.onComplete(windowId, serial, presentTimeNs)
+    }
 
     fun inject(path: LatencyPath, down: Boolean) {
         when (path) {
@@ -268,6 +277,8 @@ private suspend fun runLatencyTest(
             delay(100)
         }
         val note = if (hostChannel) "" else "host cannot read probe frames, probe log only; "
+        // After the start gate (up to 10 min), so the record covers only the run.
+        asr?.setScanoutFrameListener(scanoutListener)
         status("${note}starting")
         delay(1000)
         // Taken after the waits so a cancelled run's cleanup release stays out of this run's probe events.
@@ -340,9 +351,10 @@ private suspend fun runLatencyTest(
         val headerLine = text.lines().lastOrNull { it.startsWith("# LatencyProbe ") }
         val raw = if (from == 0 || headerLine == null) text else headerLine + "\n" + text.substring(from)
         val total = sampler.snapshot()
-        val hints = latencyHints(results, total, finalProbe, envStarted = true, probeExeExists = exeFile.exists())
+        val scanoutLog = asr?.let { scanout.snapshot() }
+        val hints = latencyHints(results, total, finalProbe, envStarted = true, probeExeExists = exeFile.exists(), scanout = scanoutLog)
         status("done in ${"%.0f".format(Locale.US, elapsedSec())}s")
-        return finish(formatLatencyReport(header(finalProbe, hostChannel), results, total, finalProbe, hints, elapsedSec(), raw))
+        return finish(formatLatencyReport(header(finalProbe, hostChannel), results, total, finalProbe, hints, elapsedSec(), raw, scanout = scanoutLog))
     } catch (e: CancellationException) {
         cancelled = true
         throw e
@@ -350,6 +362,7 @@ private suspend fun runLatencyTest(
         withContext(NonCancellable) {
             // "Run again" starts the next run before this cleanup; clear the hook only if it is still ours.
             if (PresentExtension.frameProbe === consumer) PresentExtension.frameProbe = null
+            if (asr != null && asr.scanoutFrameListener === scanoutListener) asr.setScanoutFrameListener(null)
             // Each step on its own, so one failing (the session may be shutting down) does not skip the rest.
             runCatching { xServer.injectKeyRelease(XKeycode.KEY_SPACE) }
             runCatching { xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT) }
