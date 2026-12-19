@@ -204,9 +204,12 @@ fun clockOffsetsMs(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath):
 fun probePresentAfterInjectMs(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath): List<Double>? =
     pairedProbeEvents(edges, probe, path)?.map { (e, p) -> p.qpcPresent * 1000.0 / probe.qpf - e.injectNs / 1e6 }
 
-/** The probe cannot see input before the host injects it, nor after the host sees the frame. */
+/**
+ * The probe cannot see input before the host injects it, nor after the host sees the frame.
+ * Without host readback, a sub-second offset still means one base: a different one would be seconds to days away.
+ */
 fun sharedClockBase(offsetMedianMs: Double?, hostMedianMs: Double?): Boolean =
-    offsetMedianMs != null && hostMedianMs != null && offsetMedianMs >= 0.0 && offsetMedianMs <= hostMedianMs
+    offsetMedianMs != null && offsetMedianMs >= 0.0 && offsetMedianMs <= (hostMedianMs ?: 1000.0)
 
 private fun PathResult.hostStats(): LatencyStats? = latencyStats(edges.mapNotNull { e -> e.detectNs?.let { it - e.injectNs } })
 
@@ -222,7 +225,7 @@ fun latencyHints(results: List<PathResult>, total: Counters, probe: ProbeLog?, e
         }
     }
     if (total.presents == 0) hints += "No frames reached the host hooks (renderer path not covered)"
-    if (total.presents > 0 && total.levelFrames + total.mixed == 0) {
+    if (total.presents > 0 && total.unreadable > total.levelFrames + total.mixed) {
         hints += "Frames not CPU-readable (SurfaceFlinger/ASR renderer?): only probe-side timings are valid; switch renderer to Vulkan or OpenGL"
     }
     if (probe != null) {
@@ -238,10 +241,10 @@ fun latencyHints(results: List<PathResult>, total: Counters, probe: ProbeLog?, e
             }
             val presentAfter = probePresentAfterInjectMs(r.edges, probe, r.path)
             val frameMs = r.frameMs()
-            if (sharedClockBase(clockOffsetsMs(r.edges, probe, r.path)?.let(::medianOf), hostStats?.medianMs) &&
+            if (hostStats != null && sharedClockBase(clockOffsetsMs(r.edges, probe, r.path)?.let(::medianOf), hostStats.medianMs) &&
                 presentAfter != null && frameMs != null
             ) {
-                val lag = hostStats!!.medianMs - medianOf(presentAfter)!!
+                val lag = hostStats.medianMs - medianOf(presentAfter)!!
                 if (lag > 2 * frameMs) {
                     hints += "$label: host readback lags the probe's Present by ${fmt(lag)} ms (> 2 frames of ${fmt(frameMs)} ms; readback may be stale, numbers too high)"
                 }

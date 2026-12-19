@@ -3373,6 +3373,9 @@ fun XServerScreen(
             )
         }
 
+        // Before QuickMenu so the menu draws over the test overlay.
+        if (launchTest == LaunchTest.LATENCY) LatencyTestOverlay(ui.xServerView?.getxServer(), appId, container)
+
         QuickMenu(
             isVisible = ui.showQuickMenu,
             onDismiss = dismissOverlayMenu,
@@ -3470,8 +3473,6 @@ fun XServerScreen(
                     .padding(16.dp),
             )
         }
-
-        if (launchTest == LaunchTest.LATENCY) LatencyTestOverlay(ui.xServerView?.getxServer(), appId, container)
 
         if (manualResumeMode && PluviaApp.isOverlayPaused && !ui.showQuickMenu && !ui.keepPausedForEditor) {
             ManualResumeOverlay(onResume = ::resumeFromManualButton, immersive = immersiveHooks != null)

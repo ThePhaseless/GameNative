@@ -166,7 +166,10 @@ class LatencyTestTest {
         assertFalse(sharedClockBase(-0.1, 5.0))
         assertFalse(sharedClockBase(5.1, 5.0))
         assertFalse(sharedClockBase(null, 5.0))
-        assertFalse(sharedClockBase(1.0, null))
+        // No host readback (SurfaceFlinger renderer): a different clock base would put the offset seconds away.
+        assertTrue(sharedClockBase(6.94, null))
+        assertFalse(sharedClockBase(1500.0, null))
+        assertFalse(sharedClockBase(-1.0, null))
     }
 
     private val frames = Counters(100, 0, 0, 0, 100)
@@ -185,6 +188,8 @@ class LatencyTestTest {
         val h = latencyHints(emptyList(), Counters(10, 0, 10, 0, 0), probeOf(), true, true)
         assertTrue(h.any { it.startsWith("Frames not CPU-readable") })
         assertFalse(latencyHints(emptyList(), Counters(10, 0, 0, 10, 0), probeOf(), true, true).any { it.startsWith("Frames not CPU-readable") })
+        // Phone run on the SurfaceFlinger renderer: two readable frames from the window listener must not hide the hint.
+        assertTrue(latencyHints(emptyList(), Counters(13555, 10, 13543, 0, 2), probeOf(), true, true).any { it.startsWith("Frames not CPU-readable") })
     }
 
     @Test
@@ -215,6 +220,17 @@ class LatencyTestTest {
         assertTrue(lagHints(12).isEmpty())
         // Offset above the host median means the clocks do not share a base.
         assertTrue(lagHints(32, offsetMs = 40).isEmpty())
+    }
+
+    @Test
+    fun noHostReadbackStillReportsProbePresentAfterInject() {
+        // Phone run on SurfaceFlinger: the host saw no frame, the probe saw the input 7 ms after the inject.
+        val r = PathResult(LatencyPath.KEY, edges(LatencyPath.KEY, 0L to null), null, Counters(100, 0, 100, 0, 0), 1000)
+        val p = probeOf(ProbeEvent(7_000_000, 13_000_000, "key", true))
+        assertTrue(latencyHints(listOf(r), Counters(100, 0, 100, 0, 0), p, true, true).none { it.contains("lags the probe's Present") })
+        val text = formatLatencyReport(emptyList(), listOf(r), Counters(100, 0, 100, 0, 0), p, emptyList(), 1.0)
+        assertTrue(text, text.contains("shared base: yes"))
+        assertTrue(text, text.contains("keyboard probe Present after inject: median=13.00 ms"))
     }
 
     @Test

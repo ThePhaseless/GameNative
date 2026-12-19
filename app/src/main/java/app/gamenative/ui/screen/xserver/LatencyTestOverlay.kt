@@ -110,11 +110,6 @@ internal fun LatencyTestOverlay(xServer: XServer?, appId: String, container: Con
             Text(stringResource(R.string.option_test_latency), style = style)
             Text(stringResource(R.string.latency_test_hands_off), style = style)
             Text(status, style = style)
-            if (report.isNotEmpty()) {
-                // The samples and the raw probe log stay in the file and the share text.
-                val summary = if ("\nsamples:" in report) report.substringBefore("\nsamples:") + "\n" + report.lines().last() else report
-                Text(summary, style = style)
-            }
             Row {
                 TextButton(onClick = { runKey++ }) { Text(stringResource(R.string.latency_test_run_again)) }
                 TextButton(
@@ -127,6 +122,11 @@ internal fun LatencyTestOverlay(xServer: XServer?, appId: String, container: Con
                         context.startActivity(Intent.createChooser(send, context.getString(R.string.latency_test_share)))
                     },
                 ) { Text(stringResource(R.string.latency_test_share)) }
+            }
+            if (report.isNotEmpty()) {
+                // The samples and the raw probe log stay in the file and the share text.
+                val summary = if ("\nsamples:" in report) report.substringBefore("\nsamples:") + "\n" + report.lines().last() else report
+                Text(summary, style = style)
             }
         }
     }
@@ -258,7 +258,8 @@ private suspend fun runLatencyTest(
         phase = "black frame wait"
         var hostChannel = false
         val blackStart = System.nanoTime()
-        while (sinceMs(blackStart) < 10_000) {
+        // SurfaceFlinger renderer: pixmaps are AHBImage without a CPU mapping, so waiting for a black frame only burns 10 s.
+        while (!Drawable.IS_ASR() && sinceMs(blackStart) < 10_000) {
             if (sampler.lastLevel == false) {
                 hostChannel = true
                 break
