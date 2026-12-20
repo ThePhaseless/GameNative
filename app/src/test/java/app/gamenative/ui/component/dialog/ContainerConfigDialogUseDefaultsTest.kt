@@ -23,7 +23,8 @@ import org.robolectric.annotation.Config
 
 // "Use defaults" resets the tab inside the open dialog; only Save persists.
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [29])
+// landscape: a portrait screen shows the side tabs as icons only
+@Config(application = Application::class, sdk = [29], qualifiers = "w1280dp-h720dp-land")
 class ContainerConfigDialogUseDefaultsTest {
     @get:Rule val compose = createComposeRule()
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -60,7 +61,7 @@ class ContainerConfigDialogUseDefaultsTest {
         compose.onNodeWithText(app.getString(R.string.container_config_switch_to_custom)).assertIsDisplayed()
         compose.onNodeWithText("English").assertExists()
         // same initialConfig != config check as the close prompt
-        compose.onNodeWithText("Game*").assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.save) + " *").assertIsDisplayed()
     }
 
     @Test fun knownConfigTextShowsUntilUseDefaults() {
@@ -87,11 +88,14 @@ class ContainerConfigDialogUseDefaultsTest {
     }
 
     @Test fun graphicsTabShowsTheDefaultWrapper() {
-        open(ContainerData(dxwrapper = "wined3d", dxwrapperAuto = false, defaultCategories = ""))
+        // not a Vortek-like driver: the DX wrapper rows would query the GPU's Vulkan version through a native library
+        PrefManager.graphicsDriver = "turnip"
+        open(ContainerData(dxwrapper = "wined3d", dxwrapperAuto = false, graphicsDriver = "turnip", defaultCategories = ""))
         compose.onNodeWithText(app.getString(R.string.container_config_tab_graphics)).performScrollTo().performClick()
         compose.onNodeWithText("WineD3D").assertExists()
         useDefaults()
-        compose.onNodeWithText("DXVK").assertExists()
+        // the stored "dxvk" shows as the combined entry
+        compose.onNodeWithText("DXVK + VKD3D").assertExists()
         compose.onNodeWithText("WineD3D").assertDoesNotExist()
     }
 }

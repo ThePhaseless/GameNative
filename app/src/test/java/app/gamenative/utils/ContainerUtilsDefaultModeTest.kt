@@ -570,6 +570,9 @@ class ContainerUtilsDefaultModeTest {
     // applyEdits as every restore calls it (suggestion, component, optimizer), on a real container
     @Test
     fun restore_followsLatestAndTheDefaultsAgain() = runBlocking {
+        // not a Vortek-like driver: applying the config asks the GPU's Vulkan version through a native library
+        PrefManager.graphicsDriver = "turnip"
+        awaitUntil { PrefManager.graphicsDriver == "turnip" }
         PrefManager.latestVersions = "dxvk=:"
         awaitUntil { PrefManager.latestVersions == "dxvk=:" }
         // versions the app ships: applyEdits refuses a config whose components are not installed
@@ -702,6 +705,9 @@ class ContainerUtilsDefaultModeTest {
     // a config edit and a direct write in one category: the edit is restored while the extra still differs
     @Test
     fun optimizerRevert_ofPresentModeAndOutputResolution_followsTheDefaultsAgain() = runBlocking {
+        // not a Vortek-like driver: applying the config asks the GPU's Vulkan version through a native library
+        PrefManager.graphicsDriver = "turnip"
+        awaitUntil { PrefManager.graphicsDriver == "turnip" }
         PrefManager.box64Version = "0.3.6"
         PrefManager.fexcoreVersion = "2605"
         awaitUntil { PrefManager.box64Version == "0.3.6" && PrefManager.fexcoreVersion == "2605" }
