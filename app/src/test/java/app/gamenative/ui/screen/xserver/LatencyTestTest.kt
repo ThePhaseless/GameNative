@@ -187,6 +187,11 @@ class LatencyTestTest {
     fun unreadableFramesHint() {
         val h = latencyHints(emptyList(), Counters(10, 0, 10, 0, 0), probeOf(), true, true)
         assertTrue(h.any { it.startsWith("Frames not CPU-readable") })
+        // Without SurfaceFlinger callbacks the host has nothing to time, so switching renderer is the advice.
+        assertTrue(h.joinToString(), h.any { it.contains("switch renderer") })
+        val sf = latencyHints(emptyList(), Counters(10, 0, 10, 0, 0), probeOf(), true, true, ScanoutLog(listOf(FramePush(7, 1, 0)), mapOf(scanoutKey(7, 1) to 1L)))
+        assertFalse(sf.joinToString(), sf.any { it.contains("switch renderer") })
+        assertTrue(sf.joinToString(), sf.any { it.startsWith("Frames not CPU-readable") && it.contains("to SF complete") })
         assertFalse(latencyHints(emptyList(), Counters(10, 0, 0, 10, 0), probeOf(), true, true).any { it.startsWith("Frames not CPU-readable") })
         // Phone run on the SurfaceFlinger renderer: two readable frames from the window listener must not hide the hint.
         assertTrue(latencyHints(emptyList(), Counters(13555, 10, 13543, 0, 2), probeOf(), true, true).any { it.startsWith("Frames not CPU-readable") })
@@ -322,6 +327,18 @@ class LatencyTestTest {
     }
 
     @Test
+    fun edgeTimelinesListPushesAndReleasesAroundEachEdge() {
+        val log = scanoutLog().copy(idles = listOf(FrameIdle(7, 3_000_000), FrameIdle(9, 4_000_000), FrameIdle(7, 11_000_000)))
+        val lines = edgeTimelines(scanoutEdges, scanoutProbe, LatencyPath.KEY, log)
+        // ms after inject: probe saw input, probe Present returned, probe-window pushes as push/complete, probe-window buffer releases
+        assertEquals(3, lines.size)
+        assertEquals("keyboard 1 seen=5.00 present=10.00 pushes=10.00/15.00 12.00/20.00 idles=3.00 11.00", lines[0])
+        assertEquals("keyboard 0 seen=5.00 present=10.00 pushes=12.00/- idles=", lines[1])
+        assertEquals("keyboard 1 seen=5.00 present=10.00 pushes= idles=", lines[2])
+        assertTrue(edgeTimelines(scanoutEdges.take(2), scanoutProbe, LatencyPath.KEY, log).isEmpty())
+    }
+
+    @Test
     fun reportScanoutLines() {
         fun report(edges: List<EdgeSample>, probe: ProbeLog, scanout: ScanoutLog?) = formatLatencyReport(
             emptyList(),
@@ -338,6 +355,7 @@ class LatencyTestTest {
 
         val text = report(scanoutEdges, scanoutProbe, scanoutLog(secondComplete = true))
         assertTrue(text, text.contains("scanout: pushed=4 callbacks=4 probe window=7 pushes=3 (51.00 ms/push)"))
+        assertTrue(text, text.contains("\ntimeline (ms after inject: probe saw input, probe Present returned, probe-window pushes as push/SF complete, probe-window buffers handed back to the guest):\nkeyboard 1 seen=5.00 present=10.00 pushes=10.00/15.00 12.00/20.00 idles=\n"))
         assertTrue(
             text,
             text.contains(

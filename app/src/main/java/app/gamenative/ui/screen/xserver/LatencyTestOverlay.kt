@@ -2,7 +2,9 @@ package app.gamenative.ui.screen.xserver
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.view.Display
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -161,6 +163,8 @@ private suspend fun runLatencyTest(
         add("renderer" to (xServer.renderer?.javaClass?.simpleName ?: "none"))
         add("asr" to Drawable.IS_ASR().toString())
         if (xServer.renderer is ASurfaceRenderer) add("sf compatibility mode" to container.sfCompatMode.toString())
+        add("present pacing fps" to (xServer.getExtension<PresentExtension>(PresentExtension.MAJOR_OPCODE.toInt())?.frameRateLimit?.let { if (it > 0) it.toString() else "off" } ?: "n/a"))
+        add("display refresh" to (context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.let { "$it Hz" } ?: "n/a"))
         add("screen" to xServer.screenInfo.toString())
         add("container variant" to container.containerVariant.orEmpty())
         add("graphics driver" to "${container.graphicsDriver} ${container.graphicsDriverVersion}")
@@ -218,6 +222,7 @@ private suspend fun runLatencyTest(
         override fun onFramePushed(windowId: Int, tag: Int, pushTimeNs: Long) = scanout.onPush(windowId, tag, pushTimeNs)
         override fun onFrameLatched(windowId: Int, serial: Int, presentTimeNs: Long) = scanout.onComplete(windowId, serial, presentTimeNs)
     }
+    val idleProbe = PresentExtension.IdleProbe { windowId, ns -> scanout.onIdle(windowId, ns) }
 
     fun inject(path: LatencyPath, down: Boolean) {
         when (path) {
@@ -279,6 +284,7 @@ private suspend fun runLatencyTest(
         val note = if (hostChannel) "" else "host cannot read probe frames, probe log only; "
         // After the start gate (up to 10 min), so the record covers only the run.
         asr?.setScanoutFrameListener(scanoutListener)
+        if (asr != null) PresentExtension.idleProbe = idleProbe
         status("${note}starting")
         delay(1000)
         // Taken after the waits so a cancelled run's cleanup release stays out of this run's probe events.
@@ -363,6 +369,7 @@ private suspend fun runLatencyTest(
             // "Run again" starts the next run before this cleanup; clear the hook only if it is still ours.
             if (PresentExtension.frameProbe === consumer) PresentExtension.frameProbe = null
             if (asr != null && asr.scanoutFrameListener === scanoutListener) asr.setScanoutFrameListener(null)
+            if (PresentExtension.idleProbe === idleProbe) PresentExtension.idleProbe = null
             // Each step on its own, so one failing (the session may be shutting down) does not skip the rest.
             runCatching { xServer.injectKeyRelease(XKeycode.KEY_SPACE) }
             runCatching { xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT) }

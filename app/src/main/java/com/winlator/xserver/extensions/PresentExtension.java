@@ -40,6 +40,9 @@ public class PresentExtension implements Extension {
     public static volatile Consumer<Drawable> frameProbe;
     /** True on the presenting thread while the GL copy below fires the window content listeners for a frame frameProbe already saw. */
     public static final ThreadLocal<Boolean> frameProbeSeen = new ThreadLocal<>();
+    /** Set only while the latency test runs: told when a presented buffer is handed back to the guest. */
+    public interface IdleProbe { void onIdle(int windowId, long ns); }
+    public static volatile IdleProbe idleProbe;
     private final SparseArray<Event> events = new SparseArray<>();
     private SyncExtension syncExtension;
     private byte firstEventId = 0;
@@ -88,6 +91,8 @@ public class PresentExtension implements Extension {
     public void setFrameRateLimit(int limit) {
         this.frameRateLimit = Math.max(0, limit);
     }
+
+    public int getFrameRateLimit() { return frameRateLimit; }
 
     public void close() {
         if (cpuPacerThread != null) {
@@ -266,6 +271,8 @@ public class PresentExtension implements Extension {
     }
 
     private void sendIdleNotify(Window window, Pixmap pixmap, int serial, int idleFence) {
+        IdleProbe ip = idleProbe;
+        if (ip != null) ip.onIdle(window.id, System.nanoTime());
         if (idleFence != 0 && syncExtension != null) syncExtension.setTriggered(idleFence);
         synchronized (events) {
             for (int i = 0; i < events.size(); i++) {

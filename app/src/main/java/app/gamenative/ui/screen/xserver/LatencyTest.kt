@@ -213,8 +213,11 @@ fun sharedClockBase(offsetMedianMs: Double?, hostMedianMs: Double?): Boolean =
 
 data class FramePush(val windowId: Int, val tag: Int, val ns: Long)
 
+/** A PresentIdleNotify sent to the guest: the X server handing a presented buffer back. */
+data class FrameIdle(val windowId: Int, val ns: Long)
+
 /** completes: SurfaceFlinger transaction-complete arrival time by [scanoutKey]. */
-data class ScanoutLog(val pushes: List<FramePush>, val completes: Map<Long, Long>)
+data class ScanoutLog(val pushes: List<FramePush>, val completes: Map<Long, Long>, val idles: List<FrameIdle> = emptyList())
 
 fun scanoutKey(windowId: Int, tag: Int) = (windowId.toLong() shl 32) or (tag.toLong() and 0xFFFFFFFFL)
 
@@ -222,6 +225,7 @@ fun scanoutKey(windowId: Int, tag: Int) = (windowId.toLong() shl 32) or (tag.toL
 class ScanoutRecorder {
     private val pushes = ArrayList<FramePush>()
     private val completes = HashMap<Long, Long>()
+    private val idles = ArrayList<FrameIdle>()
 
     // Tag 0: a frame pushed while no listener was set.
     @Synchronized
@@ -235,7 +239,12 @@ class ScanoutRecorder {
     }
 
     @Synchronized
-    fun snapshot() = ScanoutLog(pushes.toList(), completes.toMap())
+    fun onIdle(windowId: Int, ns: Long) {
+        idles += FrameIdle(windowId, ns)
+    }
+
+    @Synchronized
+    fun snapshot() = ScanoutLog(pushes.toList(), completes.toMap(), idles.toList())
 }
 
 /** The probe window (most GPU pushes; the probe presents ~100/s full screen), its pushes by time. */
@@ -285,6 +294,31 @@ fun screenTimes(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log
     return ScreenTimes(toComplete, compositor, gap, noPush, noCallback)
 }
 
+/**
+ * Per edge, in ms after inject: probe saw input, probe Present returned, then the probe window's pushes (push/SF complete)
+ * and PresentIdleNotify sends (the X server handing the buffer back; held to a schedule only while the FPS limiter
+ * paces) from one 120 Hz frame before the input to 40 ms after the Present. Shows which push carries the
+ * edge and where the guest waited. Empty unless host and probe edges pair.
+ */
+fun edgeTimelines(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log: ScanoutLog): List<String> {
+    val pairs = pairedProbeEvents(edges, probe, path) ?: return emptyList()
+    val pushes = log.probeWindowPushes()
+    val window = pushes.firstOrNull()?.windowId
+    val idles = log.idles.filter { it.windowId == window }.sortedBy { it.ns }
+    return pairs.map { (e, p) ->
+        fun ms(ns: Long) = fmt((ns - e.injectNs) / 1e6)
+        val seenNs = (p.qpcInput * 1e9 / probe.qpf).toLong()
+        val presentNs = (p.qpcPresent * 1e9 / probe.qpf).toLong()
+        val from = seenNs - 9_000_000
+        val to = presentNs + 40_000_000
+        val around = pushes.filter { it.ns in from..to }.joinToString(" ") { u ->
+            "${ms(u.ns)}/${log.completes[scanoutKey(u.windowId, u.tag)]?.let(::ms) ?: "-"}"
+        }
+        val released = idles.filter { it.ns in from..to }.joinToString(" ") { ms(it.ns) }
+        "${path.label} ${if (e.level) 1 else 0} seen=${ms(seenNs)} present=${ms(presentNs)} pushes=$around idles=$released"
+    }
+}
+
 private fun PathResult.hostStats(): LatencyStats? = latencyStats(edges.mapNotNull { e -> e.detectNs?.let { it - e.injectNs } })
 
 private fun fmt(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
@@ -310,7 +344,11 @@ fun latencyHints(
     }
     if (total.presents == 0) hints += "No frames reached the host hooks (renderer path not covered)"
     if (total.presents > 0 && total.unreadable > total.levelFrames + total.mixed) {
-        hints += "Frames not CPU-readable (SurfaceFlinger/ASR renderer?): only probe-side timings are valid; switch renderer to Vulkan or OpenGL"
+        hints += if (scanout != null) {
+            "Frames not CPU-readable (SurfaceFlinger renderer): host-side detection is empty; the probe and 'to SF complete' lines carry the timing"
+        } else {
+            "Frames not CPU-readable (SurfaceFlinger/ASR renderer?): only probe-side timings are valid; switch renderer to Vulkan or OpenGL"
+        }
     }
     if (probe != null) {
         for (r in results.filter { it.skipped == null }) {
@@ -394,6 +432,7 @@ fun formatLatencyReport(
         appendLine("$label  injected=${r.edges.size} detected=$detected timeouts=$timeouts unmeasured=$unmeasured frames=${r.frames.presents} level=${r.frames.levelFrames} ($frameMs)  $stats")
     }
     val ran = results.filter { it.skipped == null }
+    val timelines = mutableListOf<String>()
     if (probe != null) {
         for (r in ran) {
             val render = probe.renderMs(r.path.probeSource)
@@ -426,6 +465,7 @@ fun formatLatencyReport(
                 appendLine("$label to SF complete: n/a (no shared clock base)")
                 continue
             }
+            timelines += edgeTimelines(r.edges, probe, r.path, scanout)
             screenTimes(r.edges, probe, r.path, scanout)?.let {
                 appendLine(
                     "$label to SF complete (inject -> SurfaceFlinger complete): " +
@@ -439,6 +479,10 @@ fun formatLatencyReport(
     }
     appendLine("hints:")
     if (hints.isEmpty()) appendLine("  none") else hints.forEach { appendLine("  $it") }
+    if (timelines.isNotEmpty()) {
+        appendLine("timeline (ms after inject: probe saw input, probe Present returned, probe-window pushes as push/SF complete, probe-window buffers handed back to the guest):")
+        timelines.forEach(::appendLine)
+    }
     appendLine("samples:")
     for (r in results) {
         for (e in r.edges) {
