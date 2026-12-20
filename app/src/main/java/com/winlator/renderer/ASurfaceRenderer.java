@@ -105,7 +105,7 @@ public class ASurfaceRenderer implements WindowManager.OnWindowModificationListe
     public interface ScanoutFrameListener {
         /** A GPU frame handed to SurfaceFlinger, tagged 1, 2, ... while a listener is set. */
         void onFramePushed(int windowId, int tag, long pushTimeNs);
-        /** SurfaceFlinger's transaction-complete callback for that tag (SF compat mode only), stamped on arrival here. */
+        /** SurfaceFlinger's transaction-complete callback for that tag, stamped on arrival here. */
         void onFrameLatched(int windowId, int serial, long presentTimeNs);
     }
 

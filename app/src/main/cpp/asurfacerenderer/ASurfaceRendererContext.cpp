@@ -452,7 +452,10 @@ void ASurfaceRendererContext::setWindowBuffer(JNIEnv* env, int64_t contentId, AH
         ST_SETBUF(transaction, surfaceControl, sourceAhb, sourceAcquireFenceFd);
         ST_SET_TRANSPARENCY(transaction, surfaceControl, 2);
 
-        // No callback needed since we're not tracking converted buffers
+        // No buffers to recycle here; the latency test alone (serial != 0) asks when SurfaceFlinger completed the frame.
+        if (serial != 0 && !attachTransactionCompleteCallback(transaction, {}, windowId, serial)) {
+            LOGE("Could not attach SurfaceControl OnComplete callback");
+        }
         ST_APPLY(transaction);
         ST_DELETE(transaction);
     }

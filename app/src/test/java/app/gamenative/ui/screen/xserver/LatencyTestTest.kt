@@ -363,7 +363,8 @@ class LatencyTestTest {
         assertTrue(hints(ScanoutLog(emptyList(), emptyMap())).single().startsWith("SurfaceFlinger: no GPU frames pushed during the run"))
         val noCallbacks = hints(ScanoutLog(listOf(FramePush(7, 1, 0), FramePush(7, 2, 1)), emptyMap())).single()
         assertTrue(noCallbacks, noCallbacks.startsWith("SurfaceFlinger: no transaction-complete callbacks for 2 pushed frames"))
-        assertTrue(noCallbacks, noCallbacks.contains("Compatibility Mode (SurfaceFlinger renderer) in the container's Graphics settings"))
+        assertTrue(noCallbacks, noCallbacks.contains("ASurfaceTransaction_setOnComplete"))
+        assertFalse(noCallbacks, noCallbacks.contains("Compatibility Mode"))
         assertTrue(hints(scanoutLog()).isEmpty())
         assertTrue(hints(null).isEmpty())
     }

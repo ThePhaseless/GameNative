@@ -343,9 +343,7 @@ fun latencyHints(
     }
     if (scanout != null && scanout.pushes.isNotEmpty() && scanout.completes.isEmpty()) {
         hints += "SurfaceFlinger: no transaction-complete callbacks for ${scanout.pushes.size} pushed frames: " +
-            "with Compatibility Mode off (see header) this renderer attaches none, " +
-            "so turn on Compatibility Mode (SurfaceFlinger renderer) in the container's Graphics settings; " +
-            "with it on, the callback API is missing on this Android"
+            "ASurfaceTransaction_setOnComplete is missing or never fired on this Android, so to SF complete is n/a"
     }
     return hints
 }
@@ -365,7 +363,7 @@ fun formatLatencyReport(
     appendLine(
         "scope: host input injection -> guest frame handed to host (Present / window update). " +
             "Excludes touch digitizer, Android input dispatch, host compositing and scanout. " +
-            "'to SF complete' (SurfaceFlinger renderer, SF compat on) adds compositing " +
+            "'to SF complete' (SurfaceFlinger renderer) adds compositing " +
             "up to SurfaceFlinger's transaction-complete callback, stamped on arrival in the app " +
             "(includes callback delivery; not panel scanout). It is paired to the first frame pushed after the probe's Present, " +
             "so it is an estimate that is usually low by the guest's frame queue (one or more frames; see ms/push) " +
