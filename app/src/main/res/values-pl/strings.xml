@@ -16,6 +16,7 @@
     <string name="steam_install_space_prompt">Instalowana aplikacja ma następujące wymagania dotyczące miejsca. Czy chcesz kontynuować?\n\n\tRozmiar pobierania: %1$s\n\tRozmiar na dysku: %2$s\n\tDostępne miejsce: %3$s</string>
     <string name="steam_install_space">Rozmiar pobierania: %1$s\nRozmiar na dysku: %2$s\nDostępne miejsce: %3$s</string>
     <string name="steam_installing_branch">Instalowanie gałęzi \"%1$s\"</string>
+    <string name="steam_dlc_included_with_game">Zawarte w grze</string>
     <string name="steam_install_not_enough_space">Instalowana aplikacja wymaga %1$s miejsca, ale na tym urządzeniu pozostało tylko %2$s</string>
     <string name="library_cancel_download_message">Czy na pewno chcesz anulować pobieranie aplikacji?</string>
     <string name="steam_imagefs_download_install_title">Pobierz i zainstaluj ImageFS</string>
@@ -822,6 +823,9 @@
     <string name="allow_steam_updates">Zezwól na aktualizacje Steam</string>
     <string name="allow_steam_updates_description">Aktualizuje Steam do najnowszej wersji. Znacząco zmniejsza wydajność.</string>
     <string name="steam_type">Typ Steam</string>
+    <string name="open_keyboard_on_game_request">Otwieraj klawiaturę, gdy gra o to poprosi</string>
+    <string name="open_keyboard_on_game_request_description">Pokazuje klawiaturę ekranową lub pole tekstowe, gdy gra wymaga wpisania tekstu</string>
+    <string name="game_text_input_title">Wpisz tekst</string>
 
     <!-- Container Configuration: Graphics -->
     <string name="graphics_driver">Sterownik graficzny</string>
@@ -837,6 +841,8 @@
     <string name="sf_compat_mode">Tryb zgodności</string>
     <string name="sf_compat_mode_description">Wyłącz dla lepszej wydajności. Włącz, aby naprawić odwrócone kolory i zapobiec awariom.</string>
     <string name="vkd3d_feature_level">Poziom funkcji VKD3D</string>
+    <string name="vkd3d_version">Wersja VKD3D</string>
+    <string name="vkd3d_needs_newer_dxvk">Wymaga DXVK 2.1.0 lub nowszego</string>
     <string name="use_dri3">Użyj DRI3</string>
     <string name="use_dri3_description">Wyłączenie może naprawić błędy graficzne na niektórych urządzeniach</string>
     <string name="use_legacy_renderer">Użyj starszego renderera</string>
@@ -1033,6 +1039,9 @@
     <string name="allowed_orientations">Dozwolone orientacje</string>
     <string name="select_wine_debug_channels">Wybierz kanały debugowania Wine</string>
     <string name="cpu_label">CPU%d</string>
+    <string name="cpu_cluster_prime">Prime</string>
+    <string name="cpu_cluster_performance">Wydajność</string>
+    <string name="cpu_cluster_efficiency">Energooszczędne</string>
     <string name="describe_what_happened">Opisz co się stało</string>
     <string name="get_support_on_discord">Uzyskaj pomoc na Discordzie</string>
 
@@ -1968,6 +1977,16 @@
     <string name="epic_settings_login_subtitle">Zaloguj się do swojego konta Epic Games</string>
     <string name="epic_login_success_title">Logowanie udane</string>
     <string name="epic_login_cancel">Anuluj</string>
+    <string name="epic_terms_eula_title">Zaakceptuj umowę licencyjną Epic</string>
+    <string name="epic_terms_eula_message">Epic Games wymaga zaakceptowania Umowy licencyjnej użytkownika końcowego, zanim przejdziesz dalej.</string>
+    <string name="epic_terms_privacy_title">Zaakceptuj politykę prywatności Epic</string>
+    <string name="epic_terms_privacy_message">Epic Games wymaga zaakceptowania Polityki prywatności, zanim przejdziesz dalej.</string>
+    <string name="epic_terms_read">Przeczytaj dokument</string>
+    <string name="epic_terms_accept">Akceptuj</string>
+    <string name="epic_terms_website_title">Dokończ na stronie Epic</string>
+    <string name="epic_terms_website_message">Epic Games wymaga wykonania kroku na Twoim koncie, zanim przejdziesz dalej. Otwórz stronę Epic, zaloguj się, postępuj zgodnie z instrukcjami i spróbuj ponownie.</string>
+    <string name="epic_terms_open_website">Otwórz stronę Epic</string>
+    <string name="epic_agreement_message">Epic Games wymaga zaakceptowania tej umowy przed rozpoczęciem gry.</string>
     <string name="epic_settings_logout_title">Wyloguj</string>
     <string name="epic_settings_logout_subtitle">Wyloguj się z konta Epic Games</string>
     <string name="epic_logout_confirm_title">Wylogować z Epic Games?</string>
@@ -2086,7 +2105,12 @@
     <string name="optimize_profile_quality_description">Zachowuje wygląd gry. Stabilniej, w razie potrzeby przy niższej liczbie klatek.</string>
     <string name="optimize_profile_power_description">Mniej spowolnień z powodu temperatury i dłuższa praca baterii</string>
     <string name="optimize_status_not_started">Jeszcze nie rozpoczęto</string>
-    <string name="optimize_status_measuring">Mierzenie następnej sesji</string>
+    <plurals name="optimize_status_measuring_play">
+        <item quantity="one">Mierzenie następnej sesji. Graj co najmniej %1$d minutę po uruchomieniu gry.</item>
+        <item quantity="few">Mierzenie następnej sesji. Graj co najmniej %1$d minuty po uruchomieniu gry.</item>
+        <item quantity="many">Mierzenie następnej sesji. Graj co najmniej %1$d minut po uruchomieniu gry.</item>
+        <item quantity="other">Mierzenie następnej sesji. Graj co najmniej %1$d minuty po uruchomieniu gry.</item>
+    </plurals>
     <string name="optimize_status_tuning_next">Dostrajanie przy następnym uruchomieniu</string>
     <string name="optimize_status_retry_next">Nie udało się zastosować ostatniej zmiany; ponowna próba przy następnym uruchomieniu</string>
     <string name="optimize_status_trying_settings">Testujemy poprawki ustawień</string>
@@ -2143,6 +2167,9 @@
     <string name="optimize_after_worse">Ta zmiana pogorszyła sytuację i została cofnięta</string>
     <string name="optimize_after_exhausted">To maksimum dla %1$s na tym urządzeniu</string>
     <string name="optimize_after_no_rule">Brak jeszcze bezpiecznej zmiany dla %1$s. Sprawdzimy ponownie później.</string>
+    <string name="optimize_no_rule_ask">Daj nam znać na Discordzie lub mailowo, a przyjrzymy się temu.</string>
+    <string name="optimize_tell_us_discord">Napisz na Discordzie</string>
+    <string name="optimize_email_us">Napisz e-mail</string>
     <string name="optimize_keep_changes">Zachowaj zmiany</string>
     <string name="optimize_undo_all">Cofnij wszystko</string>
     <string name="optimize_after_done">Gra %1$s działa tak, jak chciałeś</string>
@@ -2160,10 +2187,10 @@
     <string name="optimize_continue">Wznów</string>
     <string name="optimize_keep_tuning">Dostrajaj dalej</string>
     <plurals name="optimize_trial_used">
-        <item quantity="one">Wykorzystano wszystkie darmowe gry (%1$d). Członkostwo obejmuje Optymalizację dla każdej gry.</item>
-        <item quantity="few">Wykorzystano wszystkie darmowe gry (%1$d). Członkostwo obejmuje Optymalizację dla każdej gry.</item>
-        <item quantity="many">Wykorzystano wszystkie darmowe gry (%1$d). Członkostwo obejmuje Optymalizację dla każdej gry.</item>
-        <item quantity="other">Wykorzystano wszystkie darmowe gry (%1$d). Członkostwo obejmuje Optymalizację dla każdej gry.</item>
+        <item quantity="one">Wykorzystano wszystkie darmowe gry (%1$d). %2$s</item>
+        <item quantity="few">Wykorzystano wszystkie darmowe gry (%1$d). %2$s</item>
+        <item quantity="many">Wykorzystano wszystkie darmowe gry (%1$d). %2$s</item>
+        <item quantity="other">Wykorzystano wszystkie darmowe gry (%1$d). %2$s</item>
     </plurals>
     <plurals name="optimize_trial_offer">
         <item quantity="one">Wypróbuj za darmo na %1$d grze z kontem</item>
@@ -3308,6 +3335,7 @@
     <string name="boot_progress_reading_interfaces">odczytywanie interfejsów</string>
     <string name="boot_progress_graphics_driver">sterownik graficzny %1$s</string>
     <string name="boot_progress_dxwrapper">dxwrapper %1$s</string>
+    <string name="dxwrapper_arm64_fallback">Ten %1$s działa tylko z Protonem ARM64EC. Przy tym uruchomieniu używany jest %1$s %2$s.</string>
     <string name="boot_progress_component">składnik %1$s</string>
     <string name="boot_progress_core_driver">sterownik główny %1$s</string>
     <string name="boot_rec_badge">Polecane dla Ciebie</string>
@@ -3546,6 +3574,9 @@
     <string name="support_wait_title">Oczekiwanie na odpowiedź Pomocy AI</string>
     <string name="support_wait_text">Raport został wysłany. Powiadomimy Cię, gdy odpowiedź będzie gotowa.</string>
     <string name="support_wait_stop">Zatrzymaj</string>
+    <string name="save_upload_waiting">Oczekiwanie na połączenie, aby przesłać zapis gry</string>
+    <string name="save_upload_uploading">Przesyłanie zapisu gry</string>
+    <string name="save_upload_cancel">Anuluj przesyłanie</string>
     <string name="support_reply_ready_tap">Dotknij, aby przeczytać.</string>
     <string name="support_notify_me">Powiadom mnie, gdy przyjdzie odpowiedź</string>
     <string name="support_files_listing">Lista folderu: %1$s</string>
@@ -3626,11 +3657,6 @@
     <string name="neuralscale_npu_unavailable">To urządzenie nie może połączyć się z węzłem obliczeniowym Hexagon, więc opcje NPU są ukryte.</string>
     <string name="neuralscale_full_gpu_withdrawn">FSR 4.1 Full został wycofany na tym urządzeniu, więc używany jest FSR 4.1 Lite.</string>
     <string name="neuralscale_no_game_api">Nie znaleziono wywołania DLSS, XeSS ani FSR, więc natywny skaler nie jest dostępny w tej grze.</string>
-    <string name="neuralscale_no_resolution">FSR 4 renderuje w stałym %1$s, więc nie jest wyświetlany przy tym rozmiarze ekranu.</string>
-    <string name="neuralscale_sync">Synchronizacja NPU</string>
-    <string name="neuralscale_sync_async">Asynchroniczna</string>
-    <string name="neuralscale_sync_sync">Synchroniczna</string>
-    <string name="neuralscale_sync_description">Czeka na każdą inferencję AI zamiast działać o jedną klatkę do przodu.</string>
     <string name="neuralscale_sharpness">Ostrość</string>
     <string name="neuralscale_spoof">Zgłaszany GPU</string>
     <string name="neuralscale_spoof_off">Urządzenie (bez podszywania się)</string>
@@ -3695,4 +3721,11 @@
     <string name="dx_wrapper_auto">Auto</string>
     <string name="dx_wrapper_auto_with">Auto (%1$s)</string>
     <string name="dx_wrapper_auto_description">Używa VKD3D w grach, które działają na DirectX 12, a DXVK we wszystkich pozostałych. Gry są sprawdzane pod kątem DirectX 12 przy uruchomieniu.</string>
+    <string name="base_game_title">Wymagana gra podstawowa</string>
+    <string name="base_game_not_installed_message">%1$s wymaga zainstalowanej gry %2$s.</string>
+    <string name="base_game_not_owned_message">%1$s wymaga gry %2$s, której nie ma w Twojej bibliotece Steam.</string>
+    <string name="base_game_install">Zainstaluj %1$s</string>
+    <string name="base_game_launch_anyway">Uruchom mimo to</string>
+    <string name="base_game_unknown_name">gra podstawowa (aplikacja Steam %1$d)</string>
+    <string name="base_game_uninstall_dependents">%1$s jest potrzebna dla: %2$s. Nie uruchomią się, dopóki nie zainstalujesz jej ponownie.</string>
 </resources>

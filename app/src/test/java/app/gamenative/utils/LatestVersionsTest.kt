@@ -56,11 +56,11 @@ class LatestVersionsTest : LatestVersionsFixture() {
 
     @Test
     fun protonStaysOnItsArch() {
-        assertEquals("proton-11.0-3-arm64ec-1", newest("proton-11.0-2-arm64ec-13", wine, "arm64ec:proton"))
-        assertEquals("proton-11.0-3-arm64ec-1", newest("proton-10.0-arm64ec-2", wine, "arm64ec:proton"))
-        assertEquals("proton-11.0-3-x86_64-1", newest("proton-9.0-x86_64", wine, "x86_64:proton"))
-        assertEquals("proton-11.0-3-arm64ec-1", newest("proton-10.0-arm64ec-2", wine, ANY))
-        assertEquals("proton-11.0-3-x86_64-1", newest("proton-9.0-x86_64", wine, ANY))
+        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-11.0-2-arm64ec-13", wine, "arm64ec:proton"))
+        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-10.0-arm64ec-2", wine, "arm64ec:proton"))
+        assertEquals("proton-11.0-3-x86_64-4", newest("proton-9.0-x86_64", wine, "x86_64:proton"))
+        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-10.0-arm64ec-2", wine, ANY))
+        assertEquals("proton-11.0-3-x86_64-4", newest("proton-9.0-x86_64", wine, ANY))
     }
 
     @Test
@@ -69,7 +69,7 @@ class LatestVersionsTest : LatestVersionsFixture() {
         assertEquals("3.1.1-0", newest("2.4.1-0", dxvk, ":"))
         assertEquals("1.12.0-sarek-0", newest("1.10.9-sarek", dxvk, ":sarek"))
         assertEquals("2.4.1-1-gplasync-pre-reg-0", newest("2.4.1-1-gplasync-pre-reg-0", dxvk, family("2.4.1-1-gplasync-pre-reg-0")))
-        assertEquals("3.1.1-0", newest("2.4.1-1-gplasync-0", dxvk, ANY))
+        assertEquals("3.2.1-gn2-1", newest("2.4.1-1-gplasync-0", dxvk, ANY))
         // switching family
         assertEquals("2.7.1-1-gplasync-0", newest("2.7.1-0", dxvk, ":gplasync"))
     }
@@ -84,15 +84,15 @@ class LatestVersionsTest : LatestVersionsFixture() {
 
     @Test
     fun vkd3dFamilies() {
-        assertEquals("3.0.1-0", newest("2.14.1", vkd3d, ":"))
+        assertEquals("3.2-0", newest("2.14.1", vkd3d, ":"))
         assertEquals(":", family("3.0.1-4559a01d"))
-        assertEquals("3.1-gn1-0", newest("2.14.1", vkd3d, ANY))
+        assertEquals("3.2-0", newest("2.14.1", vkd3d, ANY))
     }
 
     @Test
     fun driverFamilies() {
-        assertEquals("Turnip v27.0.0-R1", newest("turnip26.0.0_R8", drivers, ":turnip"))
-        assertEquals("Turnip Gen8 V38", newest("Turnip Gen8 V30", drivers, ":turnipgen"))
+        assertEquals("Turnip v27.0.0-R4", newest("turnip26.0.0_R8", drivers, ":turnip"))
+        assertEquals("Turnip Gen8 V41", newest("Turnip Gen8 V30", drivers, ":turnipgen"))
         assertEquals("turnip_v26.0.0_R8_mem", newest("turnip_v26.0.0_R1_mem", drivers, ":turnipmem"))
         assertEquals("Turnip v26.2.0_R4_OneUI", newest("Turnip v26.2.0_R4_OneUI", drivers, family("Turnip v26.2.0_R4_OneUI")))
         assertEquals("System", newest("System", drivers, family("System")))
@@ -108,12 +108,12 @@ class LatestVersionsTest : LatestVersionsFixture() {
             setOf(
                 ":turnip", ":turnipgen", ":turnipmem", ":qcom", ":e", ":elite", ":egen", ":adreno", ":rutabaga",
                 ":turniponeui", ":turniponeuifix", ":turnipfix", ":turnipgmem", ":turnipauto", ":turnipadrenodriver",
-                ":xxmr", ":xxgen", ":", ":system",
+                ":xxmr", ":xxgen", ":", ":system", ":turnipgn", ":radvxclipse",
             ),
             LatestVersions.families(drivers).toSet(),
         )
         assertEquals(
-            setOf(":", ":gplasync", ":sarek", ":async", ":wowfix", ":gplasyncprereg", ":prereg"),
+            setOf(":", ":gplasync", ":sarek", ":async", ":wowfix", ":gplasyncprereg", ":prereg", ":gn"),
             LatestVersions.families(dxvk).toSet(),
         )
         assertEquals(setOf(":", ":gn", ":b"), LatestVersions.families(vkd3d).toSet())
@@ -160,7 +160,7 @@ class LatestVersionsTest : LatestVersionsFixture() {
         assertEquals(LatestVersions.families(dxvk).size, winners.size)
         assertTrue(winners.containsAll(listOf("3.1.1-0", "2.7.1-1-gplasync-0", "1.12.0-sarek-0")))
         // arch filter: no x86_64 winner for an arm64ec id
-        assertEquals(listOf("proton-11.0-3-arm64ec-1"), LatestVersions.familyWinners("proton-10.0-arm64ec-2", wine))
+        assertEquals(listOf("proton-11.0-3-arm64ec-5"), LatestVersions.familyWinners("proton-10.0-arm64ec-2", wine))
 
         val fallback = newest("2.4.1-0", dxvk, ANY)
         // newest date wins, whatever the numbers say
@@ -171,9 +171,9 @@ class LatestVersionsTest : LatestVersionsFixture() {
         // dated beats undated
         assertEquals("1.12.0-sarek-0", LatestVersions.newestByDate(winners, mapOf("1.12.0-sarek-0" to 1L), fallback))
         // no dates: the version-number result
-        assertEquals("3.1.1-0", LatestVersions.newestByDate(winners, emptyMap(), fallback))
+        assertEquals("3.2.1-gn2-1", LatestVersions.newestByDate(winners, emptyMap(), fallback))
         // a date for an id that is no winner is ignored
-        assertEquals("3.1.1-0", LatestVersions.newestByDate(winners, mapOf("2.4.1" to 999L), fallback))
+        assertEquals("3.2.1-gn2-1", LatestVersions.newestByDate(winners, mapOf("2.4.1" to 999L), fallback))
     }
 
     @Test
@@ -213,13 +213,11 @@ class LatestVersionsCandidatesTest : LatestVersionsFixture() {
         assertEquals(false, installed(LatestVersions.WINE)["proton-11.0-3-arm64ec-1"])
         assertEquals(listOf("wine-9.2-x86_64"), ids(LatestVersions.WINE, bionic.copy(containerVariant = "glibc")))
 
-        // dxvk: the installed flag, and the DXVK 2.1 floor under VKD3D
+        // dxvk: the installed flag; no DXVK 2.1 floor under VKD3D, a "vkd3d" launch swaps an older DXVK itself
         assertEquals(true, installed(LatestVersions.DXVK)["2.7.1"])
         assertEquals(false, installed(LatestVersions.DXVK)["3.1.1-0"])
         assertTrue("1.10.3" in ids(LatestVersions.DXVK))
-        val underVkd3d = ids(LatestVersions.DXVK, bionic.copy(dxwrapper = "vkd3d"))
-        assertTrue("3.1.1-0" in underVkd3d)
-        assertTrue(underVkd3d.none { it.startsWith("1.") })
+        assertEquals(ids(LatestVersions.DXVK), ids(LatestVersions.DXVK, bionic.copy(dxwrapper = "vkd3d")))
 
         assertTrue("3.0.1-0" in ids(LatestVersions.VKD3D))
         assertTrue("2611-gn-13" in ids(LatestVersions.FEXCORE))

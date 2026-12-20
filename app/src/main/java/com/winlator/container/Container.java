@@ -1,5 +1,6 @@
 package com.winlator.container;
 
+import app.gamenative.data.GameSource;
 import android.os.Environment;
 import android.util.Log;
 
@@ -184,6 +185,8 @@ public class Container {
     private boolean touchscreenMode = app.gamenative.BuildConfig.XR_BUILD;
     // Shooter mode
     private boolean shooterMode = true;
+    // Open the keyboard when a game under headless Steam asks for text
+    private boolean openKeyboardOnGameRequest = true;
     // Serialised JSON gesture configuration (used when touchscreenMode is true)
     private String gestureConfig = "";
     // Serialised JSON shooter mode configuration (used when shooterMode is true)
@@ -460,9 +463,14 @@ public class Container {
         this.launchImmersiveMode = launchImmersiveMode;
     }
 
-    /** The x86-64 mode runs with the Steam client, whatever the stored setting says. */
+    /** A Steam game's x86-64 mode runs with the Steam client, whatever the stored setting says. */
     public boolean isLaunchRealSteam() {
-        return launchRealSteam || isAnticheatEnabled();
+        return launchRealSteam || (isAnticheatEnabled() && isSteamGame());
+    }
+
+    private boolean isSteamGame() {
+        GameSource source = GameSource.Companion.fromContainerId(id);
+        return source == null || source == GameSource.STEAM;
     }
 
     /** The stored setting, without the x86-64 mode's launch-time choice. */
@@ -937,6 +945,7 @@ public class Container {
             data.put("touchscreenMode", touchscreenMode);
             // Shooter mode flag
             data.put("shooterMode", shooterMode);
+            data.put("openKeyboardOnGameRequest", openKeyboardOnGameRequest);
             // Gesture configuration JSON
             if (gestureConfig != null && !gestureConfig.isEmpty()) {
                 data.put("gestureConfig", gestureConfig);
@@ -1195,6 +1204,9 @@ public class Container {
                     break;
                 case "shooterMode" :
                     setShooterMode(data.getBoolean(key));
+                    break;
+                case "openKeyboardOnGameRequest" :
+                    setOpenKeyboardOnGameRequest(data.getBoolean(key));
                     break;
                 case "gestureConfig" :
                     setGestureConfig(data.optString(key, ""));
@@ -1505,6 +1517,14 @@ public class Container {
 
     public void setShooterMode(boolean shooterMode) {
         this.shooterMode = shooterMode;
+    }
+
+    public boolean isOpenKeyboardOnGameRequest() {
+        return openKeyboardOnGameRequest;
+    }
+
+    public void setOpenKeyboardOnGameRequest(boolean openKeyboardOnGameRequest) {
+        this.openKeyboardOnGameRequest = openKeyboardOnGameRequest;
     }
 
     // Gesture configuration JSON

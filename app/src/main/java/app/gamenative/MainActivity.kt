@@ -59,6 +59,8 @@ import app.gamenative.data.GameSource
 import app.gamenative.powercontrol.PowerManager
 import app.gamenative.utils.ContainerUtils
 import app.gamenative.utils.IconDecoder
+import app.gamenative.service.cloud.PendingSaveUploads
+import app.gamenative.service.cloud.SaveUploadService
 import app.gamenative.utils.IntentLaunchManager
 import app.gamenative.utils.LauncherOrientation
 import app.gamenative.utils.LocaleHelper
@@ -67,6 +69,7 @@ import com.posthog.PostHog
 import com.skydoves.landscapist.coil.LocalCoilImageLoader
 import com.winlator.core.AppUtils
 import com.winlator.inputcontrols.ControllerManager
+import com.winlator.inputcontrols.ExternalController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -83,6 +86,8 @@ import timber.log.Timber
 class MainActivity : ComponentActivity() {
     companion object {
         private val nxmIntentMutex = Mutex()
+
+        private const val IMAGE_LOAD_PARALLELISM = 16
 
         private var totalIndex = 0
 
@@ -196,6 +201,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onInputDeviceRemoved(deviceId: Int) {
             ControllerManager.getInstance().onDeviceDisconnected(deviceId)
+            ExternalController.forgetDevice(deviceId)
         }
 
         override fun onInputDeviceChanged(deviceId: Int) {
@@ -272,6 +278,8 @@ class MainActivity : ComponentActivity() {
 
         handleLaunchIntent(intent)
 
+        SaveUploadService.resume(this)
+
         // Prevent device from sleeping while app is open
         AppUtils.keepScreenOn(this)
 
@@ -315,6 +323,9 @@ class MainActivity : ComponentActivity() {
                     .memoryCache(memoryCache)
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .diskCache(diskCache)
+                    // Coil's default is Dispatchers.IO itself: a library full of slow image downloads took all
+                    // 64 of its threads, and every other IO call in the app waited behind them.
+                    .dispatcher(Dispatchers.IO.limitedParallelism(IMAGE_LOAD_PARALLELISM))
                     .components {
                         // serve cached images when device has no internet
                         add(Interceptor { chain ->
@@ -524,7 +535,9 @@ class MainActivity : ComponentActivity() {
             isChangingConfigurations,
         )
 
-        if (SteamService.isConnected && !SteamService.isLoggedIn && !isChangingConfigurations && !SteamService.keepAlive) {
+        if (SteamService.isConnected && !SteamService.isLoggedIn && !isChangingConfigurations && !SteamService.keepAlive &&
+            !PendingSaveUploads.has(GameSource.STEAM)
+        ) {
             Timber.i("Stopping Steam Service")
             SteamService.stop()
         }

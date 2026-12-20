@@ -316,13 +316,6 @@ object PrefManager {
             setPref(NEURALSCALE_BACKEND, value)
         }
 
-    private val NEURALSCALE_SYNC = stringPreferencesKey("neuralscaleSync")
-    var neuralscaleSync: String
-        get() = getPref(NEURALSCALE_SYNC, NeuralscaleSettings.SYNC_DEFAULT)
-        set(value) {
-            setPref(NEURALSCALE_SYNC, value)
-        }
-
     private val NEURALSCALE_SHARPNESS = intPreferencesKey("neuralscaleSharpness")
     var neuralscaleSharpness: Int
         get() = getPref(NEURALSCALE_SHARPNESS, NeuralscaleSettings.SHARPNESS_DEFAULT)
@@ -1077,6 +1070,10 @@ object PrefManager {
             setPref(REFRESH_TOKEN_ENC, bytes)
         }
 
+    // Signed-in checks run during composition, and reading the token itself is a Keystore call.
+    val hasRefreshToken: Boolean
+        get() = getPref(REFRESH_TOKEN_ENC, ByteArray(0)).isNotEmpty()
+
     // Special: Because null value.
     private val CLIENT_ID = longPreferencesKey("client_id")
     var clientId: Long?
@@ -1405,6 +1402,14 @@ object PrefManager {
                 pref[PENDING_CHECKOUTS_ENC] = Crypto.encrypt(value.toByteArray())
             }
         }
+    }
+
+    private val ANALYTICS_LAST_PLAN = stringPreferencesKey("analytics_last_plan")
+    val analyticsLastPlan: String
+        get() = getPref(ANALYTICS_LAST_PLAN, "")
+
+    suspend fun saveAnalyticsLastPlan(value: String) {
+        dataStore.edit { pref -> pref[ANALYTICS_LAST_PLAN] = value }
     }
 
     suspend fun clearGameNativeTokens() {

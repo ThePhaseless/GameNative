@@ -3,6 +3,7 @@ package app.gamenative.ui.component.dialog
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.DxWrapperSelection
 import app.gamenative.utils.ManifestComponentHelper
 import app.gamenative.utils.ManifestEntry
 import com.winlator.box86_64.Box86_64Preset
@@ -156,7 +157,7 @@ class ContainerConfigState(
         graphicsDriverVersionIndex.intValue =
             if (data.graphicsDriverVersion.isEmpty()) 0
             else getVersionsForDriver().indexOf(data.graphicsDriverVersion).coerceAtLeast(0)
-        dxWrapperIndex.intValue = dxWrappers.indexOfId(data.dxwrapper)
+        dxWrapperIndex.intValue = dxWrappers.indexOfId(DxWrapperSelection.entryOf(data.dxwrapper))
         displayRendererIndex.intValue = displayRenderers.indexOfId(data.displayRenderer)
         val emulator = data.emulator.ifEmpty { Container.DEFAULT_EMULATOR }
         emulator32Index.intValue = emulatorEntries.indexOfFirst { it.equals(emulator, true) }.coerceAtLeast(0)

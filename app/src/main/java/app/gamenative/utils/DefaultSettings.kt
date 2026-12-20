@@ -74,7 +74,6 @@ enum class ConfigCategory(
                 gamescopeOutputResolution = from.gamescopeOutputResolution,
                 gamescopeGuestGl = from.gamescopeGuestGl,
                 neuralscaleBackend = from.neuralscaleBackend,
-                neuralscaleSync = from.neuralscaleSync,
                 neuralscaleSharpness = from.neuralscaleSharpness,
                 neuralscaleSpoof = from.neuralscaleSpoof,
                 neuralscalePower = from.neuralscalePower,

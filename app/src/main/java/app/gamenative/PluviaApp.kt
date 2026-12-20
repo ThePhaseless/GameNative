@@ -16,6 +16,7 @@ import app.gamenative.db.dao.GOGGameDao
 import app.gamenative.display.GamescopeCommandQueue
 import app.gamenative.events.EventDispatcher
 import app.gamenative.mods.NexusAuthManager
+import app.gamenative.neuralscale.NeuralScaleNpu
 import app.gamenative.powercontrol.PowerManager
 import app.gamenative.service.ActiveGameRegistry
 import app.gamenative.service.DownloadService
@@ -314,6 +315,8 @@ class PluviaApp : SplitCompatApplication() {
                 .onFailure { Timber.e(it, "shutdownEnvironment: achievementWatcher.stop") }
             runCatching { steamHostAchievementPoller?.stop() }
                 .onFailure { Timber.e(it, "shutdownEnvironment: steamHostAchievementPoller.stop") }
+            runCatching { app.gamenative.service.GameKeyboardRequestWatcher.stop() }
+                .onFailure { Timber.e(it, "shutdownEnvironment: GameKeyboardRequestWatcher.stop") }
             runCatching { SteamService.clearCachedAchievements() }
                 .onFailure { Timber.e(it, "shutdownEnvironment: clearCachedAchievements") }
             runCatching { touchpadView?.releasePointerCapture() }
@@ -325,6 +328,7 @@ class PluviaApp : SplitCompatApplication() {
 
             // Stop performance driver
             PowerManager.stop()
+            NeuralScaleNpu.endSession()
 
             xEnvironment = null
             inputControlsView = null

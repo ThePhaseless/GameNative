@@ -7,6 +7,7 @@ import app.gamenative.R
 import app.gamenative.data.DownloadInfo
 import app.gamenative.data.GameSource
 import app.gamenative.enums.Marker
+import app.gamenative.filedetect.GameFileDetection
 import app.gamenative.utils.CdnRankingUtils
 import app.gamenative.utils.LocaleHelper
 import app.gamenative.utils.MarkerUtils
@@ -455,6 +456,8 @@ class EpicDownloadManager @Inject constructor(
                         prereqIds = manifest.meta?.prereqIds.orEmpty(),
                         prereqName = manifest.meta?.prereqName.orEmpty(),
                         prereqPath = manifest.meta?.prereqPath.orEmpty(),
+                        launchExe = manifest.meta?.launchExe.orEmpty(),
+                        launchCommand = manifest.meta?.launchCommand.orEmpty(),
                         dlcVersions = existingState?.dlcVersions.orEmpty() + downloadedDlcVersions,
                     ),
                 )
@@ -506,6 +509,7 @@ class EpicDownloadManager @Inject constructor(
             app.gamenative.PluviaApp.events.emitJava(
                 app.gamenative.events.AndroidEvent.LibraryInstallStatusChanged(gameId, app.gamenative.data.GameSource.EPIC),
             )
+            GameFileDetection.ensureForInstall(context, GameSource.EPIC, gameId)
 
             if (failedDlcTitles.isNotEmpty()) {
                 SnackbarManager.show(

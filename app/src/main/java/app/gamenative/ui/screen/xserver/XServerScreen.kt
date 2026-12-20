@@ -87,6 +87,7 @@ import app.gamenative.optimize.OptimizeCards
 import app.gamenative.optimize.OptimizeController
 import app.gamenative.shadercache.FossilizeManager
 import app.gamenative.ui.theme.ThemedAlertDialog
+import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.ui.util.applyScreenEffectsConfig
 import app.gamenative.ui.util.loadScreenEffectsConfig
 import androidx.core.content.ContextCompat
@@ -100,6 +101,7 @@ import app.gamenative.PluviaApp
 import app.gamenative.PrefManager
 import app.gamenative.display.GamescopeInputSink
 import app.gamenative.display.GamescopePayload
+import app.gamenative.neuralscale.NeuralScaleNpu
 import app.gamenative.neuralscale.NeuralScalePayload
 import app.gamenative.neuralscale.NeuralscaleSettings
 import app.gamenative.SteamBootstrap
@@ -129,10 +131,12 @@ import app.gamenative.powercontrol.ContainerAffinity
 import app.gamenative.powercontrol.PowerManager
 import app.gamenative.powercontrol.metrics.SessionPerfSampler
 import app.gamenative.service.AchievementWatcher
+import app.gamenative.service.GameKeyboardRequestWatcher
 import app.gamenative.service.SteamHostAchievementPoller
 import app.gamenative.service.SteamService
 import app.gamenative.service.ea.EaLaunchSupport
 import app.gamenative.service.epic.EpicConstants
+import app.gamenative.service.epic.EpicInstallState
 import app.gamenative.service.rockstar.RockstarHelperDeployment
 import app.gamenative.service.rockstar.RockstarLaunchSupport
 import app.gamenative.service.ubisoft.UbisoftHelperDeployment
@@ -168,6 +172,8 @@ import app.gamenative.utils.GameSessionId
 import app.gamenative.utils.GuestOutputTail
 import app.gamenative.utils.DebugRunParams
 import app.gamenative.utils.DebugRunParamsHolder
+import app.gamenative.utils.DotNetCoreDetector
+import app.gamenative.utils.DxWrapperSelection
 import app.gamenative.utils.ExecutableSelectionUtils
 import app.gamenative.utils.FexCodeCaches
 import app.gamenative.utils.FexCodeMaps
@@ -175,6 +181,9 @@ import app.gamenative.utils.FexCodePages
 import app.gamenative.utils.LsfgQuickMenuHelper
 import app.gamenative.utils.LsfgVkManager
 import app.gamenative.utils.ManifestComponentHelper
+import app.gamenative.utils.ManifestContentTypes
+import app.gamenative.utils.ManifestRepository
+import app.gamenative.utils.PeVersionReader
 import app.gamenative.utils.ModDllOverrides
 import app.gamenative.utils.WindowActivity
 import app.gamenative.utils.PerfSampler
@@ -197,6 +206,7 @@ import app.gamenative.utils.OpenALRedist
 import app.gamenative.utils.OptimizeState
 import app.gamenative.utils.PhysXLayout
 import app.gamenative.utils.SteamUtils
+import app.gamenative.utils.VcSideBySide
 import app.gamenative.utils.WineMono
 import app.gamenative.utils.WineMsiCache
 import app.gamenative.utils.downloader.WinComponentDownloader
@@ -311,6 +321,7 @@ import com.winlator.PrefManager as WinlatorPrefManager
 // Always re-extract drivers and DXVK on every launch to handle cases of container corruption
 // where games randomly stop working. Set to false once corruption issues are resolved.
 private const val ALWAYS_REEXTRACT = true
+private const val LAYER_SEPARATOR = "+"
 
 // Guard to prevent duplicate game_exited events when multiple exit triggers fire simultaneously
 private val isExiting = AtomicBoolean(false)
@@ -1229,20 +1240,9 @@ fun XServerScreen(
         }
     }
 
-    val tryCapturePointer: () -> Boolean = {
-        if (!ui.showElementEditor && !ui.keepPausedForEditor && !ui.showQuickMenu && !ui.isEditMode &&
-            !container.isTouchscreenMode) {
-            PluviaApp.touchpadView?.postDelayed({
-                val view = PluviaApp.touchpadView
-                if (view != null) {
-                    view.requestFocus()
-                    view.requestPointerCapture()
-                }
-            }, 100)
-            true
-        } else {
-            false
-        }
+    val tryCapturePointer: () -> Boolean = { ui.tryCapturePointer(container) }
+    DisposableEffect(Unit) {
+        onDispose { ui.cancelPointerCaptureRequest() }
     }
 
     fun scanForExternalDevices() {
@@ -1350,7 +1350,7 @@ fun XServerScreen(
     }
 
     val dismissOverlayMenu: () -> Unit = {
-        if (!ui.keyboardRequestedFromOverlay) {
+        if (!ui.keyboardRequestedFromOverlay && !GameKeyboardRequestWatcher.keyboardOpenedForGame) {
             ui.imeInputReceiver?.hideKeyboard()
         }
         ui.shouldForceResumeOnMenuClose = ui.keyboardRequestedFromOverlay && manualResumeMode && !ui.keepPausedForEditor
@@ -2658,6 +2658,13 @@ fun XServerScreen(
                             }
                             if (NeuralscaleSettings.enabled(container)) {
                                 runCatching { runBlocking { NeuralScalePayload.ensure(context) } }
+                                    .onSuccess { payloadDir ->
+                                        val filesDir = payloadDir.parentFile ?: context.filesDir
+                                        if (NeuralscaleSettings.isNpu(NeuralscaleSettings.effectiveBackend(container, filesDir))) {
+                                            NeuralScaleNpu.enable(payloadDir)
+                                            if (launchCancel.get()) NeuralScaleNpu.endSession()
+                                        }
+                                    }
                                     .onFailure {
                                         Timber.w(
                                             it,
@@ -2715,7 +2722,7 @@ fun XServerScreen(
                             // Where DXVK keeps this game's pipeline cache, for the session's compile count.
                             SessionPerfSampler.armStateCache(
                                 envVars.get("DXVK_STATE_CACHE_PATH").takeIf {
-                                    container.dxWrapper?.contains("dxvk") == true && envVars.get("DXVK_STATE_CACHE") != "0"
+                                    xServerState.value.dxwrapper.contains("dxvk") && envVars.get("DXVK_STATE_CACHE") != "0"
                                 },
                                 container.executablePath,
                             )
@@ -2779,6 +2786,8 @@ fun XServerScreen(
                             } catch (cleanupEx: Exception) {
                                 Timber.e(cleanupEx, "Error cleaning up environment after setup failure")
                             }
+                            runCatching { NeuralScaleNpu.endSession() }
+                                .onFailure { Timber.w(it, "Error releasing NPU session after setup failure") }
                             PluviaApp.xEnvironment = null
                             if (!launchCancel.get()) onGameLaunchError?.invoke("Failed to setup wine: ${e.message}")
                         } finally {
@@ -3510,6 +3519,8 @@ fun XServerScreen(
             },
         )
     }
+
+    GameKeyboardRequestHost(ui, view, showSoftKeyboard)
 
     if (ui.showShooterModeDialog) {
         app.gamenative.ui.component.dialog.ShooterModeSettingsDialog(
@@ -4805,6 +4816,13 @@ private fun setupXEnvironment(
         // Set steam type for selecting appropriate box64rc
         guestProgramLauncherComponent.setSteamType(container.getSteamType())
         if (!container.isLaunchRealSteam && !container.isLaunchBionicSteam) envVars.put("PROTON_DISABLE_LSTEAMCLIENT", "1")
+        if (!bootToContainer && launchTest == null) {
+            val installDir = container.drives?.let { ContainerUtils.getADrivePath(it) }?.let { File(it) }
+            if (installDir != null && runCatching { DotNetCoreDetector.isDotNetCore(installDir) }.getOrDefault(false)) {
+                Timber.i(".NET Core runtime found in $installDir, applying its runtime defaults")
+                DotNetCoreDetector.DEFAULT_ENV.forEach { (name, value) -> envVars.put(name, value) }
+            }
+        }
 
         envVars.putAll(container.envVars)
         if (container.isLoadMods && !bootToContainer && launchTest == null) ModDllOverrides.apply(container, envVars)
@@ -5149,6 +5167,7 @@ private fun setupXEnvironment(
         val gameIdInt = ContainerUtils.extractGameIdFromContainerId(appId)
         if (gameIdInt != null && !bootToContainer) {
             PluviaApp.steamHostAchievementPoller = SteamHostAchievementPoller(gameIdInt, context).also { it.start() }
+            if (container.isOpenKeyboardOnGameRequest) GameKeyboardRequestWatcher.start()
         }
     } else if (gameSource == GameSource.STEAM) {
         Timber.tag("achievements").d("Setting up achievements for Steam appID=$appId...")
@@ -5298,8 +5317,13 @@ private fun getWineStartCommand(
 
         // A Rockstar title starts through the stand-in, which starts the game with these arguments.
         realSteamRockstarDirectory = File(game.installPath).takeIf { RockstarLaunchSupport.servesEpicCopy(context.filesDir, it) }
+        val manifestExe = if (LinuxFexHybrid.isEnabled(container)) {
+            EpicInstallState.read(game.installPath)?.launchExecutable(File(game.installPath))
+        } else {
+            null
+        }
         // Use container's configured executable path if available, otherwise auto-detect and persist
-        val exePath = realSteamRockstarDirectory?.let(RockstarHelperDeployment::executable) ?: if (container.executablePath.isNotEmpty()) {
+        val exePath = realSteamRockstarDirectory?.let(RockstarHelperDeployment::executable) ?: manifestExe ?: if (container.executablePath.isNotEmpty()) {
             container.executablePath
         } else {
             val detectedPath = runBlocking {
@@ -5709,6 +5733,7 @@ private fun getWineStartCommand(
                 envVars.put("STEAMHOST_LAUNCH_PARAMS", "-forceLauncherPath \"$launcher\" -skipInstallers")
             }
             if (SteamUtils.isSteamInputEnabled(container, gameId)) envVars.put("STEAMHOST_STEAMINPUT", "1")
+            if (container.isOpenKeyboardOnGameRequest) envVars.put("STEAMHOST_GAMEPAD_KEYBOARD", "1")
             Timber.i("Real-Steam via steamhost: game=$gameCmd dir=$gameDir option=$launchOption")
             "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\""
         } else {
@@ -6288,38 +6313,45 @@ private suspend fun setupWineSystemFiles(
     // Always refresh components files
     refreshComponentsFiles(context)
 
-    // Normalize dxwrapper for state (dxvk includes version for extraction switch)
-    if (xServerState.value.dxwrapper == "dxvk") {
-        xServerState.value = xServerState.value.copy(
-            dxwrapper = "dxvk-" + xServerState.value.dxwrapperConfig?.get("version"),
-        )
+    val layers = DxWrapperSelection.layers(
+        xServerState.value.dxwrapper,
+        xServerState.value.dxwrapperConfig ?: KeyValueSet(),
+        container.graphicsDriver,
+        ::oldVulkan,
+        ManifestComponentHelper.defaultVkd3dVersion(container.containerVariant),
+        ManifestComponentHelper.defaultDxvkVersion(container.containerVariant),
+    )
+    val dxwrapper = if (layers == null) {
+        dxWrapperForProton(context, container, contentsManager, xServerState.value.dxwrapper)
+    } else {
+        listOfNotNull(
+            dxWrapperForProton(context, container, contentsManager, "dxvk-${layers.dxvk}"),
+            layers.vkd3d?.let { dxWrapperForProton(context, container, contentsManager, "vkd3d-$it") },
+        ).joinToString(LAYER_SEPARATOR)
     }
-
-    // Also normalize VKD3D to include version like vkd3d-<version>
-    if (xServerState.value.dxwrapper == "vkd3d") {
-        xServerState.value = xServerState.value.copy(
-            dxwrapper = "vkd3d-" + xServerState.value.dxwrapperConfig?.get("vkd3dVersion"),
-        )
+    if (layers != null) xServerState.value = xServerState.value.copy(dxwrapper = dxwrapper)
+    val arm64DxWrapperOnX64 = !container.wineVersion.contains("arm64ec", ignoreCase = true) && listOf("d3d11.dll", "d3d12.dll").any {
+        isArm64Pe(File(imageFs.rootDir, ImageFs.WINEPREFIX + "/drive_c/windows/system32/$it"))
     }
-
-    val needReextract = ALWAYS_REEXTRACT || xServerState.value.dxwrapper != container.getExtra("dxwrapper") || variantChanged || wineVersionChanged
+    val needReextract = ALWAYS_REEXTRACT || dxwrapper != container.getExtra("dxwrapper") || variantChanged || wineVersionChanged ||
+        arm64DxWrapperOnX64
 
     Timber.i("needReextract is " + needReextract)
-    Timber.i("xServerState.value.dxwrapper is " + xServerState.value.dxwrapper)
+    Timber.i("dxwrapper is $dxwrapper (selected ${xServerState.value.dxwrapper})")
     Timber.i("container.getExtra(\"dxwrapper\") is " + container.getExtra("dxwrapper"))
 
     if (needReextract) {
-        extractDXWrapperFiles(
+        val dxWrapperApplied = extractDXWrapperFiles(
             context,
             firstTimeBoot,
             container,
             containerManager,
-            xServerState.value.dxwrapper,
+            dxwrapper,
             imageFs,
             contentsManager,
             onExtractFileListener,
         )
-        container.putExtra("dxwrapper", xServerState.value.dxwrapper)
+        container.putExtra("dxwrapper", if (dxWrapperApplied) dxwrapper else "")
         containerDataChanged = true
     }
 
@@ -6336,11 +6368,18 @@ private suspend fun setupWineSystemFiles(
     }
     // every launch, not only on a wincomponents change: containers made before the Wine 10 CLSID fix still
     // carry the winegstreamer.dll value, and a Wine version change moves the right DLL under the same toggle
+    val nativeWmDecoder = KeyValueSet(wincomponents).firstOrNull { it[0] == "wmdecoder" }?.get(1) == "1"
+    val builtinWmDecoderDlls = hasBuiltinWmDecoderDlls(imageFs)
     WineUtils.setWinComponentRegistryKeys(
         File(imageFs.rootDir, ImageFs.WINEPREFIX + "/system.reg"),
         "wmdecoder",
-        KeyValueSet(wincomponents).firstOrNull { it[0] == "wmdecoder" }?.get(1) == "1",
-        hasBuiltinWmDecoderDlls(imageFs),
+        nativeWmDecoder,
+        builtinWmDecoderDlls,
+    )
+    WineUtils.setWmDecoderDllOverrides(
+        File(imageFs.rootDir, ImageFs.WINEPREFIX + "/user.reg"),
+        nativeWmDecoder,
+        WineUtils.usesWineWmDecoders(container.wineVersion, builtinWmDecoderDlls),
     )
 
     OpenALRedist.applyForLaunch(container)
@@ -6397,6 +6436,9 @@ private suspend fun setupWineSystemFiles(
 
     // Wine 11 moved TaskDialog (ordinals 344/345) into the Common-Controls 6.0 SxS assembly; heal prefixes that lack it.
     CommonControlsV6.ensureInstalled(context, container, xServerState.value.wineInfo)
+
+    // VC++ 2005/2008 OpenMP and MFC DLLs only initialize when loaded through their SxS assembly.
+    VcSideBySide.ensureInstalled(File(container.rootDir, ".wine/drive_c/windows"))
 
     // The EOS overlay's CEF browser needs RpcSs and BITS: without them it
     // crash-loops and EOS login fails. Force normal services only for containers
@@ -6585,13 +6627,13 @@ private suspend fun extractDXWrapperComponent(
     componentId: String,
     windowsDir: File,
     onExtractFileListener: OnExtractFileListener?
-) {
+): Boolean {
     val componentFile = DXWrapperDownloader.ensureDXWrapperAvailable(context, componentId) { progress ->
         Timber.d("Downloading dxwrapper $componentId: ${(progress * 100).toInt()}%")
         BootProgress.download(BootProgress.text(R.string.boot_progress_dxwrapper, componentId), progress)
     }
 
-    if (componentFile == null) {
+    return if (componentFile == null) {
         // Legacy variant: use bundled asset
         Timber.d("Extracting dxwrapper $componentId from bundled assets")
         SharedComponents.extractAndLink(
@@ -6608,6 +6650,78 @@ private suspend fun extractDXWrapperComponent(
     }
 }
 
+/**
+ * [dxWrapper] (a "dxvk-<id>" or "vkd3d-<id>" dxwrapper) as the container's Proton uses it: the manifest entry's ARM64EC
+ * build on an ARM64EC Proton, when installed.
+ */
+private suspend fun dxWrapperForProton(context: Context, container: Container, contentsManager: ContentsManager, dxWrapper: String): String {
+    val type = dxWrapper.substringBefore('-')
+    if (type != ManifestContentTypes.DXVK && type != ManifestContentTypes.VKD3D) return dxWrapper
+    if (!container.wineVersion.contains("arm64ec", ignoreCase = true)) return dxWrapper
+    val entries = ManifestRepository.loadManifest(context).items[type].orEmpty()
+    val arm64ec = "$type-" + ManifestComponentHelper.versionForProton(dxWrapper.removePrefix("$type-"), container.wineVersion, entries)
+    return if (arm64ec != dxWrapper && contentsManager.getProfileByEntryName(arm64ec) != null) arm64ec else dxWrapper
+}
+
+/**
+ * Applies [dxWrapper] (DXVK or VKD3D) from its content profile, else from the dxwrapper assets. When it cannot be
+ * extracted, or is an ARM64 build on a Proton that is not ARM64EC, the bundled [fallback] goes in its place for this
+ * launch and the result is false.
+ */
+private suspend fun applyDxWrapper(
+    context: Context,
+    container: Container,
+    contentsManager: ContentsManager,
+    dxWrapper: String,
+    fallback: String,
+    windowsDir: File,
+    onExtractFileListener: OnExtractFileListener?,
+): Boolean {
+    val name = if (dxWrapper.startsWith("vkd3d-")) "VKD3D" else "DXVK"
+    val version = fallback.substringAfter('-')
+    val profile = contentsManager.getProfileByEntryName(dxWrapper)
+    if (profile == null) {
+        val extracted = try {
+            extractDXWrapperComponent(context, dxWrapper, windowsDir, onExtractFileListener)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to get $dxWrapper")
+            false
+        }
+        if (extracted || dxWrapper == fallback) return true
+        Timber.w("$dxWrapper is not available: using $name $version for this launch")
+        extractDXWrapperComponent(context, fallback, windowsDir, onExtractFileListener)
+        return false
+    }
+    if (!container.wineVersion.contains("arm64ec", ignoreCase = true) && isArm64Build(context, profile)) {
+        Timber.w("$dxWrapper is an ARM64 build and ${container.wineVersion} is not ARM64EC: using $name $version")
+        if (extractDXWrapperComponent(context, fallback, windowsDir, onExtractFileListener)) {
+            SnackbarManager.show(context.getString(R.string.dxwrapper_arm64_fallback, name, version))
+        }
+        return false
+    }
+    contentsManager.applyContent(profile)
+    return true
+}
+
+/** The DXVK version in a launch wrapper string such as "dxvk-3.2.1-gn2-1+vkd3d-3.2-0", else the stored one. */
+private fun loadedDxvkVersion(dxwrapper: String, config: KeyValueSet): String =
+    dxwrapper.split(LAYER_SEPARATOR).first().takeIf { it.startsWith("dxvk-") }?.substringAfter("dxvk-") ?: config.get("version")
+
+private fun oldVulkan(): Boolean = GPUHelper.vkGetApiVersionSafe() < GPUHelper.vkMakeVersion(1, 3, 0)
+
+private fun isArm64Build(context: Context, profile: ContentProfile): Boolean {
+    val dll = profile.fileList?.firstOrNull { it.target.startsWith("\${system32}/") && it.target.endsWith(".dll") } ?: return false
+    return isArm64Pe(ContentsManager.getSourceFile(context, profile, dll.source))
+}
+
+private fun isArm64Pe(file: File): Boolean {
+    val info = (if (file.isFile) PeVersionReader.read(file) else null) ?: return false
+    return info.machine == PeVersionReader.MACHINE_ARM64 || info.hybrid
+}
+
+/** Returns false when the selected DXVK or VKD3D was replaced by the default for this launch (see [applyDxWrapper]). */
 private suspend fun extractDXWrapperFiles(
     context: Context,
     firstTimeBoot: Boolean,
@@ -6617,7 +6731,8 @@ private suspend fun extractDXWrapperFiles(
     imageFs: ImageFs,
     contentsManager: ContentsManager,
     onExtractFileListener: OnExtractFileListener?,
-) {
+): Boolean {
+    var dxWrapperApplied = true
     val dlls = arrayOf(
         "d3d10.dll",
         "d3d10_1.dll",
@@ -6635,7 +6750,7 @@ private suspend fun extractDXWrapperFiles(
     } else {
         dxwrapper.substringBefore('-')
     }
-    if (firstTimeBoot && splitDxWrapper != "vkd3d" && !container.isOverlay) cloneOriginalDllFiles(imageFs, *dlls)
+    if (firstTimeBoot && !container.isOverlay) cloneOriginalDllFiles(imageFs, *dlls)
     val rootDir = imageFs.getRootDir()
     val windowsDir = File(rootDir, ImageFs.WINEPREFIX + "/drive_c/windows")
 
@@ -6656,47 +6771,34 @@ private suspend fun extractDXWrapperFiles(
                 "$assetDir/ddraw.tzst", windowsDir, onExtractFileListener,
             )
         }
-        "vkd3d" -> {
-            Timber.i("Extracting VKD3D D3D12 DLLs for dxwrapper: $dxwrapper")
-            val profile: ContentProfile? = contentsManager.getProfileByEntryName(dxwrapper)
-            // Determine graphics driver to choose DXVK version
-            val vortekLike = container.graphicsDriver == "vortek" || container.graphicsDriver == "adreno" || container.graphicsDriver == "sd-8-elite"
-            val dxvkMinVersion = "2.6.1-gplasync"
-            val dxwrapperConfig = DXVKHelper.parseConfig(container.dxWrapperConfig)
-            val dxvkVersion = dxwrapperConfig.get("version", dxvkMinVersion)
-            val dxvkVersionForVkd3d = if (vortekLike && GPUHelper.vkGetApiVersionSafe() < GPUHelper.vkMakeVersion(1, 3, 0)) {
-                "1.10.3"
-            } else if (ManifestComponentHelper.isAtLeastVersion(dxvkVersion, 2, 1, 0)) {
-                dxvkVersion
-            } else {
-                dxvkMinVersion
-            }
-            Timber.i("Extracting VKD3D DX version for dxwrapper: $dxvkVersionForVkd3d")
-            extractDXWrapperComponent(context, "dxvk-$dxvkVersionForVkd3d", windowsDir, onExtractFileListener)
-
-            if (profile != null) {
-                Timber.d("Applying user-defined VKD3D content profile: " + dxwrapper)
-                contentsManager.applyContent(profile);
-            } else {
-                // Determine VKD3D version from state config
-                Timber.i("Extracting VKD3D D3D12 DLLs version: $dxwrapper")
-                extractDXWrapperComponent(context, dxwrapper, windowsDir, onExtractFileListener)
-            }
-        }
         else -> {
-            val profile: ContentProfile? = contentsManager.getProfileByEntryName(dxwrapper)
-            // This block handles dxvk-VERSION strings
+            val parts = dxwrapper.split(LAYER_SEPARATOR)
+            val vkd3d = parts.firstOrNull { it.startsWith("vkd3d-") }
+            val dxvk = parts.firstOrNull { !it.startsWith("vkd3d-") } ?: dxWrapperForProton(
+                context, container, contentsManager,
+                "dxvk-" + DxWrapperSelection.layers(
+                    DxWrapperSelection.VKD3D, DXVKHelper.parseConfig(container.dxWrapperConfig), container.graphicsDriver, ::oldVulkan,
+                    defaultDxvk = ManifestComponentHelper.defaultDxvkVersion(container.containerVariant),
+                )!!.dxvk,
+            )
             Timber.i("Extracting DXVK/D8VK DLLs for dxwrapper: $dxwrapper")
-            restoreOriginalDllFiles(context, container, containerManager, imageFs, "d3d12.dll", "d3d12core.dll", "ddraw.dll")
-            if (profile != null) {
-                Timber.d("Applying user-defined DXVK content profile: " + dxwrapper)
-                contentsManager.applyContent(profile);
-            } else {
-                extractDXWrapperComponent(context, dxwrapper, windowsDir, onExtractFileListener)
+            val restored = if (vkd3d == null) arrayOf("d3d12.dll", "d3d12core.dll", "ddraw.dll") else arrayOf("ddraw.dll")
+            restoreOriginalDllFiles(context, container, containerManager, imageFs, *restored)
+            val dxvkFallback = ManifestComponentHelper.bundledDxvkFallback(
+                dxvk.substringAfter('-'), vkd3d != null, DefaultVersion.DXVK_BUNDLED,
+            )
+            dxWrapperApplied = applyDxWrapper(
+                context, container, contentsManager, dxvk, "dxvk-$dxvkFallback", windowsDir, onExtractFileListener,
+            )
+            if (vkd3d != null) {
+                dxWrapperApplied = applyDxWrapper(
+                    context, container, contentsManager, vkd3d, "vkd3d-${DefaultVersion.VKD3D_BUNDLED}", windowsDir, onExtractFileListener,
+                ) && dxWrapperApplied
             }
             extractDXWrapperComponent(context, "d8vk-${DefaultVersion.D8VK}", windowsDir, onExtractFileListener)
         }
     }
+    return dxWrapperApplied
 }
 private fun cloneOriginalDllFiles(imageFs: ImageFs, vararg dlls: String) {
     val rootDir = imageFs.rootDir
@@ -6955,8 +7057,9 @@ private suspend fun extractGraphicsDriverFiles(
             sentinel.writeText(cacheId)
         }
         if (dxwrapper.contains("dxvk")) {
-            DXVKHelper.setEnvVars(context, dxwrapperConfig, envVars)
-        } else if (dxwrapper.contains("vkd3d")) {
+            DXVKHelper.setEnvVars(context, dxwrapperConfig, envVars, loadedDxvkVersion(dxwrapper, dxwrapperConfig))
+        }
+        if (dxwrapper.contains("vkd3d")) {
             DXVKHelper.setVKD3DEnvVars(context, dxwrapperConfig, envVars)
         }
 
@@ -7084,13 +7187,13 @@ private suspend fun extractGraphicsDriverFiles(
         val rootDir: File? = imageFs.getRootDir()
 
         if (dxwrapper.contains("dxvk")) {
-            DXVKHelper.setEnvVars(context, dxwrapperConfig, envVars)
-            val version = dxwrapperConfig.get("version")
-            if (version == "1.11.1-sarek") {
+            DXVKHelper.setEnvVars(context, dxwrapperConfig, envVars, loadedDxvkVersion(dxwrapper, dxwrapperConfig))
+            if (dxwrapper.split(LAYER_SEPARATOR).first() == "dxvk-1.11.1-sarek") {
                 Timber.tag("GraphicsDriverExtraction").d("Disabling Wrapper PATCH_OPCONSTCOMP SPIR-V pass")
                 envVars.put("WRAPPER_NO_PATCH_OPCONSTCOMP", "1")
             }
-        } else if (dxwrapper.contains("vkd3d")) {
+        }
+        if (dxwrapper.contains("vkd3d")) {
             DXVKHelper.setVKD3DEnvVars(context, dxwrapperConfig, envVars)
         }
 

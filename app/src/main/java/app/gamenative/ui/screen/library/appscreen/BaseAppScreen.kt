@@ -47,7 +47,9 @@ import app.gamenative.data.LibraryItem
 import app.gamenative.data.StoreDetailsRepository
 import app.gamenative.data.withoutTitleOnlyDescription
 import app.gamenative.events.AndroidEvent
+import app.gamenative.filedetect.GameFileDetection
 import app.gamenative.mods.ModContainerResolver
+import app.gamenative.neuralscale.NeuralScalePayload
 import app.gamenative.mods.NexusModManager
 import app.gamenative.html5.Html5OptInService
 import app.gamenative.html5.host.Html5Routing
@@ -1081,27 +1083,28 @@ abstract class BaseAppScreen {
      */
     protected fun resetContainerToDefaults(context: Context, libraryItem: LibraryItem) {
         val appId = libraryItem.appId
-        val container = ContainerUtils.getOrCreateContainer(context, appId)
-        // every category back in default mode; Auto keeps resolving with this game's own DX pick
-        val defaults = DefaultSettings.resolveDxAuto(
-            ContainerUtils.getDefaultContainerData().copy(
-                drives = container.drives,
-                defaultCategories = DefaultSettings.ALL,
-                dxwrapperAutoPick = ContainerUtils.dxAutoPick(container),
-            ),
-        )
-        val isHtml5 = container.containerVariant
-            .equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)
-
-        if (!isHtml5) {
-            ContainerUtils.applyToContainer(context, appId, defaults)
-            SnackbarManager.show(context.getString(R.string.library_container_reset_success))
-            return
-        }
-
-        // the global default is never html5, so an html5 game keeps its variant or the reset flips it to wine.
-        val html5Defaults = defaults.copy(containerVariant = Container.CONTAINER_VARIANT_HTML5)
+        // A game with no container yet gets one created here, and that waits on the network.
         CoroutineScope(Dispatchers.IO).launch {
+            val container = ContainerUtils.getOrCreateContainer(context, appId)
+            // every category back in default mode; Auto keeps resolving with this game's own DX pick
+            val defaults = DefaultSettings.resolveDxAuto(
+                ContainerUtils.getDefaultContainerData().copy(
+                    drives = container.drives,
+                    defaultCategories = DefaultSettings.ALL,
+                    dxwrapperAutoPick = ContainerUtils.dxAutoPick(container),
+                ),
+            )
+            val isHtml5 = container.containerVariant
+                .equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)
+
+            if (!isHtml5) {
+                ContainerUtils.applyToContainer(context, appId, defaults)
+                SnackbarManager.show(context.getString(R.string.library_container_reset_success))
+                return@launch
+            }
+
+            // the global default is never html5, so an html5 game keeps its variant or the reset flips it to wine.
+            val html5Defaults = defaults.copy(containerVariant = Container.CONTAINER_VARIANT_HTML5)
             // re-run the install-time opt-in so reset yields a freshly fingerprinted WebViewContainer,
             // before the wine container like applyGatedVariant.
             val previous = ContainerUtils.loadWebViewContainerForAppId(appId)
@@ -1405,8 +1408,8 @@ abstract class BaseAppScreen {
         onAiDebugRun: () -> Unit,
         exportFrontendLauncher: ActivityResultLauncher<String>,
         onOpenStorePage: (() -> Unit)?,
+        isInstalled: Boolean,
     ): List<AppMenuOption> {
-        val isInstalled = isInstalled(context, libraryItem)
         val menuOptions = mutableListOf<AppMenuOption>()
 
         // Always available: Edit Container
@@ -1741,6 +1744,9 @@ abstract class BaseAppScreen {
             uiScope.launch {
                 // html5 settings (inputMap, renderScale) live in the html5 sidecar, not the wine Container
                 containerData = withContext(Dispatchers.IO) {
+                    val container = ContainerUtils.getOrCreateContainer(context, libraryItem.appId)
+                    GameFileDetection.ensure(context, container)
+                    NeuralScalePayload.ensureForContainer(context, container)
                     ContainerUtils.mergeHtml5SidecarFields(loadContainerData(context, libraryItem), libraryItem.appId)
                 }
                 html5Available = withContext(Dispatchers.IO) { Html5OptInService.isWebViewCapable(libraryItem.appId) }
@@ -2049,6 +2055,7 @@ abstract class BaseAppScreen {
             onAiDebugRun,
             exportFrontendLauncher,
             onOpenStorePage,
+            isInstalledState,
         )
 
         // Get download info based on game source for progress tracking

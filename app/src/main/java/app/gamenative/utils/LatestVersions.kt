@@ -162,10 +162,8 @@ object LatestVersions {
         WRAPPER -> data.copy(graphicsDriverConfig = KeyValueSet(data.graphicsDriverConfig).put("version", version).toString())
         // async flags as the DXVK picker in GraphicsTab sets them
         DXVK -> data.copy(
-            dxwrapperConfig = KeyValueSet(data.dxwrapperConfig)
-                .put("version", version)
-                .put("async", if (version.contains("async", ignoreCase = true)) "1" else "0")
-                .put("asyncCache", if (version.contains("gplasync", ignoreCase = true)) "1" else "0")
+            dxwrapperConfig = KeyValueSet(data.dxwrapperConfig).put("version", version)
+                .also { ManifestComponentHelper.putAsyncFlags(it, version) }
                 .toString(),
         )
         VKD3D -> data.copy(dxwrapperConfig = KeyValueSet(data.dxwrapperConfig).put("vkd3dVersion", version).toString())
@@ -190,7 +188,7 @@ object LatestVersions {
         fun manifest(type: String) = sources.manifest.items[type].orEmpty()
         fun allInstalled(ids: List<String>) = ids.map { it to true }
         fun options(base: List<String>, installed: List<String>, manifest: List<ManifestEntry>) =
-            ManifestComponentHelper.buildVersionOptionList(base, installed, manifest).let { o ->
+            ManifestComponentHelper.buildVersionOptionList(base, installed, manifest, data.wineVersion).let { o ->
                 o.ids.mapIndexed { i, id -> id to !o.muted[i] }
             }
         fun wineManifest(variant: String) =
@@ -227,12 +225,10 @@ object LatestVersions {
                     containerVariant = data.containerVariant,
                     graphicsDrivers = listOf(data.graphicsDriver),
                     graphicsDriverIndex = 0,
-                    dxWrappers = listOf(data.dxwrapper), // concrete, so Auto(VKD3D) gets the DXVK 2.1 filter
-                    dxWrapperIndex = 0,
                     inspectionMode = false,
                     isBionicVariant = isBionic,
                     dxvkVersionsBase = dxvkBase,
-                    dxvkOptions = ManifestComponentHelper.buildVersionOptionList(dxvkBase, installed.dxvk, manifest(ManifestContentTypes.DXVK)),
+                    dxvkOptions = ManifestComponentHelper.buildVersionOptionList(dxvkBase, installed.dxvk, manifest(ManifestContentTypes.DXVK), data.wineVersion),
                 )
                 // glibc lists carry no muted flags: everything there is bundled
                 context.ids.mapIndexed { i, id -> id to (context.muted.getOrNull(i) != true) }
@@ -324,8 +320,12 @@ object LatestVersions {
             WINE -> data.wineVersion.takeIf { isBionic || isGlibc }
             DRIVER -> data.graphicsDriverVersion.ifEmpty { ids.firstOrNull().orEmpty() }.takeIf { isGlibc } // "" = the first entry
             WRAPPER -> KeyValueSet(data.graphicsDriverConfig).get("version").takeIf { isBionic }
-            DXVK -> KeyValueSet(data.dxwrapperConfig).get("version").takeIf { data.dxwrapper == "dxvk" }
-            VKD3D -> KeyValueSet(data.dxwrapperConfig).get("vkd3dVersion").takeIf { data.dxwrapper == "vkd3d" }
+            // the combined DXVK + VKD3D wrapper: a stored "vkd3d" always loads VKD3D, "dxvk" when its DXVK carries it
+            DXVK -> KeyValueSet(data.dxwrapperConfig).get("version").takeIf { DxWrapperSelection.isCombined(data.dxwrapper) }
+            VKD3D -> KeyValueSet(data.dxwrapperConfig).get("vkd3dVersion").takeIf {
+                data.dxwrapper == DxWrapperSelection.VKD3D ||
+                    (data.dxwrapper == DxWrapperSelection.DXVK && DxWrapperSelection.dxvkCarriesVkd3d(version(data, DXVK)))
+            }
             BOX64 -> data.box64Version.takeIf {
                 BestConfigService.usesNativeBox64(data.wineVersion) || BestConfigService.usesWowBox64(data.wineVersion, data.emulator)
             }
@@ -365,7 +365,8 @@ object LatestVersions {
             val entry = manifestEntry(target)
             val ok = entry != null && run {
                 onDownload(entry.first.id, -1f)
-                ManifestInstaller.installManifestEntry(context, entry.first, isDriver = key == WRAPPER, contentType = entry.second) {
+                // the ARM64EC build on ARM64EC Proton, as the pickers install it
+                ManifestInstaller.installManifestEntry(context, ManifestComponentHelper.packageForProton(entry.first, data.wineVersion), isDriver = key == WRAPPER, contentType = entry.second) {
                     onDownload(entry.first.id, it)
                 }.success
             }

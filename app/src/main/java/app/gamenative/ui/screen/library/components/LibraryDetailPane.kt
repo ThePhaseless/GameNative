@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,14 +103,17 @@ internal fun LibraryDetailPane(
                 )
             }
         } else {
-            AppScreen(
-                libraryItem = libraryItem,
-                onClickPlay = onClickPlay,
-                onLaunchTest = onLaunchTest,
-                onPlayWithDiagnostics = onPlayWithDiagnostics,
-                onAiDebugRun = onAiDebugRun,
-                onBack = onBack,
-            )
+            // a page opened over another one (a base game from its add-on) must not keep the other's state
+            key(libraryItem.appId) {
+                AppScreen(
+                    libraryItem = libraryItem,
+                    onClickPlay = onClickPlay,
+                    onLaunchTest = onLaunchTest,
+                    onPlayWithDiagnostics = onPlayWithDiagnostics,
+                    onAiDebugRun = onAiDebugRun,
+                    onBack = onBack,
+                )
+            }
         }
     }
 }

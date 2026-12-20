@@ -16,6 +16,7 @@
     <string name="steam_install_space_prompt">要安装的应用有以下空间要求：\n\n\t下载大小：%1$s\n\t磁盘占用空间：%2$s\n\t可用空间：%3$s</string>
     <string name="steam_install_space">下载大小：%1$s\n\t磁盘占用空间：%2$s\n\t可用空间：%3$s</string>
     <string name="steam_installing_branch">正在安装“%1$s”分支</string>
+    <string name="steam_dlc_included_with_game">已包含在游戏中</string>
     <string name="steam_install_not_enough_space">要安装的应用需要 %1$s 空间，但设备仅剩 %2$s 可用空间</string>
     <string name="library_cancel_download_message">确定要取消下载此应用吗？</string>
     <string name="steam_imagefs_download_install_title">下载并安装 ImageFS</string>
@@ -802,6 +803,9 @@
     <string name="allow_steam_updates">允许 Steam 更新</string>
     <string name="allow_steam_updates_description">将 Steam 更新至最新版本，会显著降低性能</string>
     <string name="steam_type">Steam 类型</string>
+    <string name="open_keyboard_on_game_request">游戏请求时打开键盘</string>
+    <string name="open_keyboard_on_game_request_description">游戏需要输入文字时，显示屏幕键盘或文本框</string>
+    <string name="game_text_input_title">输入文本</string>
 
     <!-- 容器配置：图形 -->
     <string name="graphics_driver">图形驱动程序</string>
@@ -816,6 +820,8 @@
     <string name="sf_compat_mode">兼容模式</string>
     <string name="sf_compat_mode_description">关闭以提升性能。开启以修正颜色反转并防止崩溃。</string>
     <string name="vkd3d_feature_level">VKD3D 功能级别</string>
+    <string name="vkd3d_version">VKD3D 版本</string>
+    <string name="vkd3d_needs_newer_dxvk">需要 DXVK 2.1.0 或更高版本</string>
     <string name="use_dri3">使用 DRI3</string>
     <string name="use_dri3_description">在某些设备上禁用此功能或许能修复图形故障</string>
     <string name="use_legacy_renderer">使用旧版渲染器</string>
@@ -1012,6 +1018,9 @@
     <string name="allowed_orientations">允许的屏幕方向</string>
     <string name="select_wine_debug_channels">选择 Wine 调试通道</string>
     <string name="cpu_label">CPU%d</string>
+    <string name="cpu_cluster_prime">超大核</string>
+    <string name="cpu_cluster_performance">性能核</string>
+    <string name="cpu_cluster_efficiency">能效核</string>
     <string name="describe_what_happened">描述发生了什么</string>
     <string name="get_support_on_discord">在 Discord 上获取支持</string>
 
@@ -1927,6 +1936,16 @@
     <string name="epic_settings_login_subtitle">登录到您的 Epic Games 账户</string>
     <string name="epic_login_success_title">登录成功</string>
     <string name="epic_login_cancel">取消</string>
+    <string name="epic_terms_eula_title">接受 Epic 许可协议</string>
+    <string name="epic_terms_eula_message">Epic Games 要求您先接受其最终用户许可协议，然后才能继续。</string>
+    <string name="epic_terms_privacy_title">接受 Epic 隐私政策</string>
+    <string name="epic_terms_privacy_message">Epic Games 要求您先接受其隐私政策，然后才能继续。</string>
+    <string name="epic_terms_read">阅读文档</string>
+    <string name="epic_terms_accept">接受</string>
+    <string name="epic_terms_website_title">在 Epic 网站上完成</string>
+    <string name="epic_terms_website_message">Epic Games 要求您先在账户中完成一个步骤，然后才能继续。请打开 Epic 网站，登录并按提示操作，然后重试。</string>
+    <string name="epic_terms_open_website">打开 Epic 网站</string>
+    <string name="epic_agreement_message">Epic Games 要求您在游玩前接受此协议。</string>
     <string name="epic_settings_logout_title">退出 Epic</string>
     <string name="epic_settings_logout_subtitle">从您的 Epic Games 账户登出</string>
     <string name="epic_logout_confirm_title">从 Epic Games 注销？</string>
@@ -2037,7 +2056,9 @@
     <string name="optimize_profile_quality_description">保持游戏画面不变。更稳定，必要时降低帧率。</string>
     <string name="optimize_profile_power_description">减少因发热导致的降速，延长电池续航</string>
     <string name="optimize_status_not_started">尚未开始</string>
-    <string name="optimize_status_measuring">正在测量你的下一次游戏</string>
+    <plurals name="optimize_status_measuring_play">
+        <item quantity="other">正在测量你的下一次游戏。游戏开始运行后请至少玩 %1$d 分钟。</item>
+    </plurals>
     <string name="optimize_status_tuning_next">将在你下次启动时调整</string>
     <string name="optimize_status_retry_next">无法应用上一项更改；将在下次启动时重试</string>
     <string name="optimize_status_trying_settings">正在尝试设置微调</string>
@@ -2091,6 +2112,9 @@
     <string name="optimize_after_worse">这项更改让情况变差，已撤销</string>
     <string name="optimize_after_exhausted">在此设备上，%1$s 只能优化到这里</string>
     <string name="optimize_after_no_rule">%1$s 暂时没有安全的更改。我们稍后会再检查。</string>
+    <string name="optimize_no_rule_ask">在 Discord 上或通过邮件告诉我们，我们会看看。</string>
+    <string name="optimize_tell_us_discord">在 Discord 上告诉我们</string>
+    <string name="optimize_email_us">发邮件告诉我们</string>
     <string name="optimize_keep_changes">保留更改</string>
     <string name="optimize_undo_all">全部撤销</string>
     <string name="optimize_after_done">%1$s 正按你的要求运行</string>
@@ -2108,7 +2132,7 @@
     <string name="optimize_continue">恢复</string>
     <string name="optimize_keep_tuning">继续调整</string>
     <plurals name="optimize_trial_used">
-        <item quantity="other">你已用完 %1$d 款免费游戏。会员可在所有游戏中使用优化。</item>
+        <item quantity="other">你已用完 %1$d 款免费游戏。%2$s</item>
     </plurals>
     <plurals name="optimize_trial_offer">
         <item quantity="other">登录账户即可免费试用 %1$d 款游戏</item>
@@ -3268,6 +3292,7 @@
     <string name="boot_progress_reading_interfaces">正在读取接口</string>
     <string name="boot_progress_graphics_driver">图形驱动 %1$s</string>
     <string name="boot_progress_dxwrapper">dxwrapper %1$s</string>
+    <string name="dxwrapper_arm64_fallback">此 %1$s 仅适用于 ARM64EC Proton。本次启动将使用 %1$s %2$s。</string>
     <string name="boot_progress_component">组件 %1$s</string>
     <string name="boot_progress_core_driver">核心驱动 %1$s</string>
     <string name="boot_rec_badge">为你推荐</string>
@@ -3479,6 +3504,9 @@
     <string name="support_wait_title">正在等待 AI 帮助回复</string>
     <string name="support_wait_text">你的报告已发送。回复就绪时我们会通知你。</string>
     <string name="support_wait_stop">停止</string>
+    <string name="save_upload_waiting">正在等待网络连接以上传存档</string>
+    <string name="save_upload_uploading">正在上传存档</string>
+    <string name="save_upload_cancel">取消上传</string>
     <string name="support_reply_ready_tap">点按即可阅读。</string>
     <string name="support_notify_me">回复到达时通知我</string>
     <string name="support_files_listing">文件夹列表：%1$s</string>
@@ -3559,11 +3587,6 @@
     <string name="neuralscale_npu_unavailable">此设备无法访问 Hexagon 计算节点，因此 NPU 选项已隐藏。</string>
     <string name="neuralscale_full_gpu_withdrawn">此设备已撤下 FSR 4.1 Full，因此改用 FSR 4.1 Lite。</string>
     <string name="neuralscale_no_game_api">未检测到 DLSS、XeSS 或 FSR 调用，因此此游戏无法使用原生超分辨率。</string>
-    <string name="neuralscale_no_resolution">FSR 4 以固定 %1$s 渲染，因此此屏幕尺寸下不会列出。</string>
-    <string name="neuralscale_sync">NPU 同步</string>
-    <string name="neuralscale_sync_async">异步</string>
-    <string name="neuralscale_sync_sync">同步</string>
-    <string name="neuralscale_sync_description">等待每次 AI 推理完成，而不是提前一帧运行。</string>
     <string name="neuralscale_sharpness">锐化</string>
     <string name="neuralscale_spoof">上报的 GPU</string>
     <string name="neuralscale_spoof_off">设备（不伪装）</string>
@@ -3628,4 +3651,11 @@
     <string name="dx_wrapper_auto">自动</string>
     <string name="dx_wrapper_auto_with">自动（%1$s）</string>
     <string name="dx_wrapper_auto_description">运行 DirectX 12 的游戏使用 VKD3D，其他游戏使用 DXVK。游戏会在启动时检查是否使用 DirectX 12。</string>
+    <string name="base_game_title">需要基础游戏</string>
+    <string name="base_game_not_installed_message">%1$s 需要安装 %2$s 才能运行。</string>
+    <string name="base_game_not_owned_message">%1$s 需要 %2$s，但它不在你的 Steam 库中。</string>
+    <string name="base_game_install">安装 %1$s</string>
+    <string name="base_game_launch_anyway">仍然启动</string>
+    <string name="base_game_unknown_name">基础游戏（Steam 应用 %1$d）</string>
+    <string name="base_game_uninstall_dependents">%2$s 需要 %1$s。重新安装之前，这些游戏将无法启动。</string>
 </resources>
