@@ -1015,7 +1015,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public float getMagnifierZoom() { return magnifierZoom; }
     public void setUnviewableWMClasses(String... classes) { this.unviewableWMClasses = classes; }
     private int fpsLimit = 0;
-    private int refreshRateLimit = 60;
     private int     pendingPresentMode    = 2;
     private int     pendingFilterMode     = 0;
     private boolean pendingSwapRB         = false;
@@ -1032,29 +1031,13 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public int getFpsLimit() { return fpsLimit; }
     public void setFpsLimit(int limit) {
         this.fpsLimit = limit;
-        if (android.os.Build.VERSION.SDK_INT >= 30 && scanoutGameSC != null) {
-            float targetFps = limit > 0 ? (float)limit
-                : xServerView.getDisplay() != null
-                    ? xServerView.getDisplay().getRefreshRate() : 60f;
-            new android.view.SurfaceControl.Transaction()
-                .setFrameRate(scanoutGameSC, targetFps,
-                    android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
-                .apply();
-        }
-    }
-    public int getRefreshRateLimit() { return refreshRateLimit; }
-    public void setRefreshRateLimit(int limit) {
-        this.refreshRateLimit = limit > 0 ? limit : 0;
         applyScanoutFrameRateHint();
     }
 
     private void applyScanoutFrameRateHint() {
         if (android.os.Build.VERSION.SDK_INT < 30 || scanoutGameSC == null) return;
-        float targetFps = refreshRateLimit > 0 ? (float)refreshRateLimit
-            : xServerView.getDisplay() != null
-                ? xServerView.getDisplay().getRefreshRate() : 60f;
         new android.view.SurfaceControl.Transaction()
-            .setFrameRate(scanoutGameSC, targetFps,
+            .setFrameRate(scanoutGameSC, XServerView.frameRateVote(fpsLimit, xServerView.getDisplay()),
                 android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
             .apply();
     }

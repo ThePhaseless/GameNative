@@ -2,13 +2,17 @@ package com.winlator.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.Display;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winlator.core.AppUtils;
 import com.winlator.renderer.ASurfaceRenderer;
@@ -99,6 +103,7 @@ public class XServerView extends SurfaceView implements SurfaceHolder.Callback, 
             }
             return;
         }
+        voteFrameRate(holder, frameRateLimit, getDisplay());
         if (renderer instanceof VulkanRenderer vkRenderer) {
             vkRenderer.onSurfaceCreated(holder.getSurface());
         }
@@ -152,9 +157,31 @@ public class XServerView extends SurfaceView implements SurfaceHolder.Callback, 
 
     public void setFrameRateLimit(int frameRateLimit) {
         this.frameRateLimit = Math.max(0, frameRateLimit);
+        if (!isGamescopeMode()) voteFrameRate(getHolder(), this.frameRateLimit, getDisplay());
         if (renderer instanceof VulkanRenderer vkRenderer) {
             vkRenderer.setFpsLimit(this.frameRateLimit);
         }
+    }
+
+    /** Without a vote of their own, Android's game default frame rate (60 Hz on many phones) caps a game's layers,
+     *  and Display.getRefreshRate() then reports that capped rate, so the uncapped vote is the fastest mode. */
+    public static float frameRateVote(int limit, @Nullable Display display) {
+        if (limit > 0) return limit;
+        if (display == null) return 60f;
+        Display.Mode current = display.getMode();
+        float fastest = current.getRefreshRate();
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() == current.getPhysicalWidth() && mode.getPhysicalHeight() == current.getPhysicalHeight())
+                fastest = Math.max(fastest, mode.getRefreshRate());
+        }
+        return fastest;
+    }
+
+    /** SurfaceFlinger passes this vote to child layers without their own (the SurfaceFlinger renderer's window layers). */
+    static void voteFrameRate(SurfaceHolder holder, int limit, @Nullable Display display) {
+        if (Build.VERSION.SDK_INT < 30) return;
+        Surface surface = holder.getSurface();
+        if (surface.isValid()) surface.setFrameRate(frameRateVote(limit, display), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
     }
 
     public void requestRender() {

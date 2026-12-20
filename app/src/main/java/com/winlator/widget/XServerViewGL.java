@@ -3,6 +3,7 @@ package com.winlator.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
+import android.view.SurfaceHolder;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -49,6 +50,13 @@ public class XServerViewGL extends GLSurfaceView implements XServerRendererView 
 
     public void setFrameRateLimit(int frameRateLimit) {
         this.frameRateLimit = Math.max(0, frameRateLimit);
+        XServerView.voteFrameRate(getHolder(), this.frameRateLimit, getDisplay());
         requestRender();
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        super.surfaceCreated(holder);
+        XServerView.voteFrameRate(holder, frameRateLimit, getDisplay());
     }
 }
