@@ -302,13 +302,13 @@ class LatencyTestTest {
         ProbeEvent(205_000_000, 210_000_000, "key", true),
     )
 
-    /** Probe window 7: a push 1 ns before the first Present, one 2 ms after it (complete at 20 ms), one after the second Present. */
+    /** Probe window 7: a push 1 ns before the first input is seen, one 3 ms after it (complete at 20 ms), one 3 ms after the second. */
     private fun scanoutLog(secondComplete: Boolean = false): ScanoutLog {
         val pushes = listOf(
-            FramePush(7, 1, 9_999_999),
-            FramePush(9, 2, 10_000_000), // another window at the Present instant
-            FramePush(7, 3, 12_000_000),
-            FramePush(7, 4, 112_000_000),
+            FramePush(7, 1, 4_999_999),
+            FramePush(9, 2, 5_000_000), // another window at the input-seen instant
+            FramePush(7, 3, 8_000_000),
+            FramePush(7, 4, 108_000_000),
         )
         val completes = mutableMapOf(scanoutKey(7, 1) to 15_000_000L, scanoutKey(9, 2) to 10_500_000L, scanoutKey(7, 3) to 20_000_000L)
         if (secondComplete) completes[scanoutKey(7, 4)] = 118_000_000L
@@ -316,13 +316,14 @@ class LatencyTestTest {
     }
 
     @Test
-    fun screenTimesPairsEachPresentToTheNextProbeWindowPush() {
+    fun screenTimesPairsEachEdgeToTheFirstProbeWindowPushAfterInputSeen() {
         val t = screenTimes(scanoutEdges, scanoutProbe, LatencyPath.KEY, scanoutLog())!!
+        // Not the push 1 ns before the input was seen, and not the first one after Present returned (10 ms).
         assertEquals(listOf(20_000_000L), t.toCompleteNs)
-        assertEquals(listOf(8_000_000L), t.compositorNs)
-        assertEquals(listOf(2_000_000L), t.gapNs)
-        assertEquals(1, t.noCallback) // push at 112 ms has no complete
-        assertEquals(1, t.noPush) // nothing after the Present at 210 ms
+        assertEquals(listOf(12_000_000L), t.compositorNs)
+        assertEquals(listOf(3_000_000L), t.gapNs)
+        assertEquals(1, t.noCallback) // push at 108 ms has no complete
+        assertEquals(1, t.noPush) // nothing after the input seen at 205 ms
         assertNull(screenTimes(scanoutEdges.take(2), scanoutProbe, LatencyPath.KEY, scanoutLog()))
     }
 
@@ -332,8 +333,8 @@ class LatencyTestTest {
         val lines = edgeTimelines(scanoutEdges, scanoutProbe, LatencyPath.KEY, log)
         // ms after inject: probe saw input, probe Present returned, probe-window pushes as push/complete, probe-window buffer releases
         assertEquals(3, lines.size)
-        assertEquals("keyboard 1 seen=5.00 present=10.00 pushes=10.00/15.00 12.00/20.00 idles=3.00 11.00", lines[0])
-        assertEquals("keyboard 0 seen=5.00 present=10.00 pushes=12.00/- idles=", lines[1])
+        assertEquals("keyboard 1 seen=5.00 present=10.00 pushes=5.00/15.00 8.00/20.00 idles=3.00 11.00", lines[0])
+        assertEquals("keyboard 0 seen=5.00 present=10.00 pushes=8.00/- idles=", lines[1])
         assertEquals("keyboard 1 seen=5.00 present=10.00 pushes= idles=", lines[2])
         assertTrue(edgeTimelines(scanoutEdges.take(2), scanoutProbe, LatencyPath.KEY, log).isEmpty())
     }
@@ -354,14 +355,14 @@ class LatencyTestTest {
         assertFalse(none, none.contains("keyboard to SF complete"))
 
         val text = report(scanoutEdges, scanoutProbe, scanoutLog(secondComplete = true))
-        assertTrue(text, text.contains("scanout: pushed=4 callbacks=4 probe window=7 pushes=3 (51.00 ms/push)"))
-        assertTrue(text, text.contains("\ntimeline (ms after inject: probe saw input, probe Present returned, probe-window pushes as push/SF complete, probe-window buffers handed back to the guest):\nkeyboard 1 seen=5.00 present=10.00 pushes=10.00/15.00 12.00/20.00 idles=\n"))
+        assertTrue(text, text.contains("scanout: pushed=4 callbacks=4 probe window=7 pushes=3 (51.50 ms/push)"))
+        assertTrue(text, text.contains("\ntimeline (ms after inject: probe saw input, probe Present returned, probe-window pushes as push/SF complete, probe-window buffers handed back to the guest):\nkeyboard 1 seen=5.00 present=10.00 pushes=5.00/15.00 8.00/20.00 idles=\n"))
         assertTrue(
             text,
             text.contains(
                 "keyboard to SF complete (inject -> SurfaceFlinger complete): n=2 median=19.00 p95=20.00 min=18.00 max=20.00 ms; " +
-                    "compositor (pushed -> complete): median=7.00 p95=8.00 min=6.00 max=8.00 ms; " +
-                    "gap Present -> next push median=2.00 ms; no push=1 no callback=0",
+                    "compositor (pushed -> complete): median=11.00 p95=12.00 min=10.00 max=12.00 ms; " +
+                    "gap input seen -> next push median=3.00 ms; no push=1 no callback=0",
             ),
         )
 

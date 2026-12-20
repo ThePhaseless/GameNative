@@ -264,8 +264,10 @@ data class ScreenTimes(
 )
 
 /**
- * Meaningful only when [sharedClockBase] holds. Pairs each probe Present to the first probe-window push after it:
- * usually early (an older frame still queued in the guest), rarely one frame late.
+ * Meaningful only when [sharedClockBase] holds. Pairs each edge to the first probe-window push after the probe saw the
+ * input: the probe calls Present right after, and a paced Present returns only when the next buffer comes back, after
+ * its frame was pushed (phone timelines: push ~2.5 ms after input seen, Present return ~8 ms). Reads low when an older
+ * frame is still in flight.
  */
 fun screenTimes(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log: ScanoutLog): ScreenTimes? {
     val pairs = pairedProbeEvents(edges, probe, path) ?: return null
@@ -276,8 +278,8 @@ fun screenTimes(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log
     var noPush = 0
     var noCallback = 0
     for ((e, p) in pairs) {
-        val presentNs = (p.qpcPresent * 1e9 / probe.qpf).toLong()
-        val push = pushes.firstOrNull { it.ns >= presentNs }
+        val seenNs = (p.qpcInput * 1e9 / probe.qpf).toLong()
+        val push = pushes.firstOrNull { it.ns >= seenNs }
         if (push == null) {
             noPush++
             continue
@@ -289,7 +291,7 @@ fun screenTimes(edges: List<EdgeSample>, probe: ProbeLog, path: LatencyPath, log
         }
         toComplete += done - e.injectNs
         compositor += done - push.ns
-        gap += push.ns - presentNs
+        gap += push.ns - seenNs
     }
     return ScreenTimes(toComplete, compositor, gap, noPush, noCallback)
 }
@@ -403,9 +405,8 @@ fun formatLatencyReport(
             "Excludes touch digitizer, Android input dispatch, host compositing and scanout. " +
             "'to SF complete' (SurfaceFlinger renderer) adds compositing " +
             "up to SurfaceFlinger's transaction-complete callback, stamped on arrival in the app " +
-            "(includes callback delivery; not panel scanout). It is paired to the first frame pushed after the probe's Present, " +
-            "so it is an estimate that is usually low by the guest's frame queue (one or more frames; see ms/push) " +
-            "and rarely one frame high.",
+            "(includes callback delivery; not panel scanout). It is paired to the first frame pushed after the probe saw the input " +
+            "(the probe presents right after), so it reads low when an older frame is still in flight; see the timeline.",
     )
     val perSec = if (elapsedSec > 0) fmt(total.presents / elapsedSec) else "n/a"
     appendLine("frames total: presents=${total.presents} ($perSec/s) small=${total.small} unreadable=${total.unreadable} mixed=${total.mixed} level=${total.levelFrames}")
@@ -471,7 +472,7 @@ fun formatLatencyReport(
                     "$label to SF complete (inject -> SurfaceFlinger complete): " +
                         "n=${it.toCompleteNs.size} ${statsText(latencyStats(it.toCompleteNs), "no samples")}; " +
                         "compositor (pushed -> complete): ${statsText(latencyStats(it.compositorNs), "no samples")}; " +
-                        "gap Present -> next push median=${medianOf(it.gapNs.map { g -> g / 1e6 })?.let(::fmt) ?: "n/a"} ms; " +
+                        "gap input seen -> next push median=${medianOf(it.gapNs.map { g -> g / 1e6 })?.let(::fmt) ?: "n/a"} ms; " +
                         "no push=${it.noPush} no callback=${it.noCallback}",
                 )
             }
