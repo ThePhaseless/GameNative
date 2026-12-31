@@ -132,6 +132,7 @@ internal suspend fun installMissingComponentsForConfig(
     matchType: String,
     matchedGpu: String = "",
     preserveConfigValues: Boolean = false,
+    reportInstalled: Boolean = true,
 ): Boolean {
     val missingRequests = BestConfigService.resolveMissingManifestInstallRequests(
         context = context,
@@ -188,7 +189,7 @@ internal suspend fun installMissingComponentsForConfig(
                     }
                 },
             )
-            SnackbarManager.show(result.message)
+            if (!result.success || reportInstalled) SnackbarManager.show(result.message)
             if (!result.success) return false
         }
         return true
@@ -1085,7 +1086,13 @@ abstract class BaseAppScreen {
         val appId = libraryItem.appId
         // A game with no container yet gets one created here, and that waits on the network.
         CoroutineScope(Dispatchers.IO).launch {
-            val container = ContainerUtils.getOrCreateContainer(context, appId)
+            val container = try {
+                ContainerUtils.getOrCreateContainer(context, appId)
+            } catch (e: ContainerUtils.ContainerCreationException) {
+                Timber.e(e, "Could not create the container for $appId")
+                SnackbarManager.show(context.getString(R.string.container_create_failed_title))
+                return@launch
+            }
             // every category back in default mode; Auto keeps resolving with this game's own DX pick
             val defaults = DefaultSettings.resolveDxAuto(
                 ContainerUtils.getDefaultContainerData().copy(
@@ -1743,11 +1750,17 @@ abstract class BaseAppScreen {
         val onEditContainer: () -> Unit = {
             uiScope.launch {
                 // html5 settings (inputMap, renderScale) live in the html5 sidecar, not the wine Container
-                containerData = withContext(Dispatchers.IO) {
-                    val container = ContainerUtils.getOrCreateContainer(context, libraryItem.appId)
-                    GameFileDetection.ensure(context, container)
-                    NeuralScalePayload.ensureForContainer(context, container)
-                    ContainerUtils.mergeHtml5SidecarFields(loadContainerData(context, libraryItem), libraryItem.appId)
+                containerData = try {
+                    withContext(Dispatchers.IO) {
+                        val container = ContainerUtils.getOrCreateContainer(context, libraryItem.appId)
+                        GameFileDetection.ensure(context, container)
+                        NeuralScalePayload.ensureForContainer(context, container)
+                        ContainerUtils.mergeHtml5SidecarFields(loadContainerData(context, libraryItem), libraryItem.appId)
+                    }
+                } catch (e: ContainerUtils.ContainerCreationException) {
+                    Timber.e(e, "Could not create the container for ${libraryItem.appId}")
+                    SnackbarManager.show(context.getString(R.string.container_create_failed_title))
+                    return@launch
                 }
                 html5Available = withContext(Dispatchers.IO) { Html5OptInService.isWebViewCapable(libraryItem.appId) }
                 showConfigDialog = true
@@ -2103,8 +2116,23 @@ abstract class BaseAppScreen {
                 hasLeftoverInstall = hasLeftoverInstallState,
                 isUpdatePending = canShowUpdatePending(isInstalledState, isDownloadingState) &&
                     isUpdatePendingState,
-                html5SwitchHint = { modifier ->
-                    app.gamenative.html5.host.Html5SwitchHint(libraryItem.appId, isInstalledState, showConfigDialog, modifier) {
+                html5SwitchHint = { modifier, playFocusRequester ->
+                    app.gamenative.html5.host.Html5SwitchHint(
+                        libraryItem.appId,
+                        isInstalledState,
+                        showConfigDialog,
+                        modifier,
+                        otherwise = {
+                            ComponentUpdateChip(
+                                appId = libraryItem.appId,
+                                gameId = displayInfo.gameId,
+                                eligible = isInstalledState && !isDownloadingState && PluviaApp.xEnvironment == null,
+                                refreshKey = showConfigDialog to getKnownConfigInstallState(displayInfo.gameId),
+                                playFocusRequester = playFocusRequester,
+                                modifier = modifier,
+                            )
+                        },
+                    ) {
                         loadContainerData(context, libraryItem)
                     }
                 },

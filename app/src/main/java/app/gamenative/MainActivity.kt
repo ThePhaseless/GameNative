@@ -38,6 +38,7 @@ import coil.intercept.Interceptor
 import coil.request.CachePolicy
 import app.gamenative.BuildConfig
 import app.gamenative.PrefManager
+import app.gamenative.billing.Membership
 import app.gamenative.events.AndroidEvent
 import app.gamenative.mods.NexusAuthManager
 import app.gamenative.mods.NexusDownloadLinkInbox
@@ -50,6 +51,7 @@ import app.gamenative.service.gog.GOGService
 import app.gamenative.service.epic.EpicService
 import app.gamenative.ui.PluviaMain
 import app.gamenative.ui.trackAiDebug
+import app.gamenative.ui.trackMembershipPrompt
 import app.gamenative.ui.enums.Orientation
 import app.gamenative.ui.screen.support.SupportSession
 import app.gamenative.ui.util.LocalSnackbarHostController
@@ -385,6 +387,15 @@ class MainActivity : ComponentActivity() {
             } else if (token.isNotEmpty()) {
                 Timber.w("[IntentLaunch]: Rejecting discord-linked token with mismatched state")
             }
+            return
+        }
+        if (intent.action == Intent.ACTION_VIEW &&
+            intent.data?.scheme.equals("gamenative", ignoreCase = true) &&
+            intent.data?.host.equals("membership", ignoreCase = true)
+        ) {
+            setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
+            trackMembershipPrompt("membership_prompt_clicked", "link")
+            Membership.plansRequested.value = true
             return
         }
         if (intent.action == ACTION_OPEN_SUPPORT) {
@@ -921,16 +932,17 @@ class MainActivity : ComponentActivity() {
 
         val nearest = distances.minBy { it.second }
 
+        val current = requestedOrientation
         // set the requested orientation to the nearest if it is not already as long as it is nearer than what is currently set
         val currentOrientationDist = distances
-            .firstOrNull { it.first.activityInfoValue == requestedOrientation }
+            .firstOrNull { it.first.activityInfoValue == current }
             ?.second
             ?: Int.MAX_VALUE
 
-        if (requestedOrientation != nearest.first.activityInfoValue && currentOrientationDist > nearest.second) {
+        if (current != nearest.first.activityInfoValue && currentOrientationDist > nearest.second) {
             Timber.d(
                 "$adjustedOrientation => currentOrientation(" +
-                    "${Orientation.fromActivityInfoValue(requestedOrientation)}) " +
+                    "${Orientation.fromActivityInfoValue(current)}) " +
                     "!= nearestOrientation(${nearest.first}) && " +
                     "currentDistance($currentOrientationDist) > nearestDistance(${nearest.second})",
             )

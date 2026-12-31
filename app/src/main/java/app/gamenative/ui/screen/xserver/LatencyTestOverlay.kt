@@ -40,6 +40,7 @@ import com.winlator.container.Container
 import com.winlator.inputcontrols.ExternalController
 import com.winlator.inputcontrols.GamepadState
 import com.winlator.renderer.ASurfaceRenderer
+import com.winlator.renderer.GPUImage
 import com.winlator.renderer.NativeTexture
 import com.winlator.winhandler.WinHandler
 import com.winlator.xserver.Drawable
@@ -203,12 +204,20 @@ private suspend fun runLatencyTest(
         val now = System.nanoTime()
         synchronized(d.renderLock) {
             val tex = d.texture
-            // GPUImage.unlock() drops the mapping Drawable.data still points at; reading it would crash.
-            val data = if (tex is NativeTexture) tex.virtualData else d.data
-            val w = d.width.toInt()
-            val h = d.height.toInt()
-            val row = (tex as? NativeTexture)?.stride?.toInt()?.takeIf { it > 0 } ?: w
-            sampler.onFrame(LatencyFrame.probeSized(w, h, sw, sh), data != null, LatencyFrame.level(data, row, w, h), now)
+            // A GPUImage's pixels are mapped only between lockPixels and unlockPixels; locking also sets its stride.
+            val data = when (tex) {
+                is GPUImage -> tex.lockPixels(GPUImage.READ)
+                is NativeTexture -> tex.virtualData
+                else -> d.data
+            }
+            try {
+                val w = d.width.toInt()
+                val h = d.height.toInt()
+                val row = (tex as? NativeTexture)?.stride?.toInt()?.takeIf { it > 0 } ?: w
+                sampler.onFrame(LatencyFrame.probeSized(w, h, sw, sh), data != null, LatencyFrame.level(data, row, w, h), now)
+            } finally {
+                if (tex is GPUImage) tex.unlockPixels()
+            }
         }
     }
     val pad = GamepadState()

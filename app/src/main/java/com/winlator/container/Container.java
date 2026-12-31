@@ -39,7 +39,7 @@ public class Container {
     public static final String EXTERNAL_DISPLAY_MODE_HYBRID = "hybrid";
     public static final String DEFAULT_EXTERNAL_DISPLAY_MODE = EXTERNAL_DISPLAY_MODE_OFF;
 
-    public static final String DEFAULT_ENV_VARS = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 MESA_VK_WSI_PRESENT_MODE=mailbox TU_DEBUG=noconform VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144";
+    public static final String DEFAULT_ENV_VARS = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 MESA_VK_WSI_PRESENT_MODE=mailbox TU_DEBUG=noconform PULSE_LATENCY_MSEC=144";
     public static final String DEFAULT_SCREEN_SIZE_16_9 = "1280x720";
     public static final String DEFAULT_SCREEN_SIZE_16_10 = "1280x800";
     public static final String DEFAULT_SCREEN_SIZE_4_3 = "1280x960";
@@ -51,8 +51,8 @@ public class Container {
     public static final String DEFAULT_DISPLAY_RENDERER = "vulkan";
     public static final String DISPLAY_SERVER_X11 = "x11";
     public static final String DISPLAY_SERVER_GAMESCOPE = "gamescope";
-    /** Gamescope scans out through ASurfaceControl/ASurfaceTransaction, which libandroid only exports from API 29 (Android 10). */
-    public static final int GAMESCOPE_MIN_SDK = 29;
+    /** libgamenative_drm.so imports memfd_create, which bionic only exports from API 30 (Android 11); it does not load on Android 10. */
+    public static final int GAMESCOPE_MIN_SDK = 30;
     public static final String DEFAULT_DDRAWRAPPER = "none";
     public static volatile String DEFAULT_DXWRAPPERCONFIG;
     public static volatile String DEFAULT_GRAPHICSDRIVERCONFIG;
