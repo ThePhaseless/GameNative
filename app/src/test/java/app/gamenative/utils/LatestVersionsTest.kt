@@ -56,10 +56,10 @@ class LatestVersionsTest : LatestVersionsFixture() {
 
     @Test
     fun protonStaysOnItsArch() {
-        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-11.0-2-arm64ec-13", wine, "arm64ec:proton"))
-        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-10.0-arm64ec-2", wine, "arm64ec:proton"))
+        assertEquals("proton-11.0-3-arm64ec-12", newest("proton-11.0-2-arm64ec-13", wine, "arm64ec:proton"))
+        assertEquals("proton-11.0-3-arm64ec-12", newest("proton-10.0-arm64ec-2", wine, "arm64ec:proton"))
         assertEquals("proton-11.0-3-x86_64-4", newest("proton-9.0-x86_64", wine, "x86_64:proton"))
-        assertEquals("proton-11.0-3-arm64ec-5", newest("proton-10.0-arm64ec-2", wine, ANY))
+        assertEquals("proton-11.0-3-arm64ec-12", newest("proton-10.0-arm64ec-2", wine, ANY))
         assertEquals("proton-11.0-3-x86_64-4", newest("proton-9.0-x86_64", wine, ANY))
     }
 
@@ -76,10 +76,10 @@ class LatestVersionsTest : LatestVersionsFixture() {
 
     @Test
     fun fexcoreFamilies() {
-        assertEquals("2611-gn-13", newest("2611-gn-6", fexcore, ":gn"))
+        assertEquals("2611-gn-15", newest("2611-gn-6", fexcore, ":gn"))
         assertEquals("2609-0", newest("2605", fexcore, ":"))
         assertEquals(":", family("2601-217d039-0"))
-        assertEquals("2611-gn-13", newest("2605", fexcore, ANY))
+        assertEquals("2611-gn-15", newest("2605", fexcore, ANY))
     }
 
     @Test
@@ -160,7 +160,7 @@ class LatestVersionsTest : LatestVersionsFixture() {
         assertEquals(LatestVersions.families(dxvk).size, winners.size)
         assertTrue(winners.containsAll(listOf("3.1.1-0", "2.7.1-1-gplasync-0", "1.12.0-sarek-0")))
         // arch filter: no x86_64 winner for an arm64ec id
-        assertEquals(listOf("proton-11.0-3-arm64ec-5"), LatestVersions.familyWinners("proton-10.0-arm64ec-2", wine))
+        assertEquals(listOf("proton-11.0-3-arm64ec-12"), LatestVersions.familyWinners("proton-10.0-arm64ec-2", wine))
 
         val fallback = newest("2.4.1-0", dxvk, ANY)
         // newest date wins, whatever the numbers say
@@ -210,7 +210,7 @@ class LatestVersionsCandidatesTest : LatestVersionsFixture() {
 
         // wine: bundled ids are installed, manifest-only ids are not
         assertEquals(true, installed(LatestVersions.WINE)["proton-9.0-arm64ec"])
-        assertEquals(false, installed(LatestVersions.WINE)["proton-11.0-3-arm64ec-1"])
+        assertEquals(false, installed(LatestVersions.WINE)["proton-11.0-3-arm64ec-12"])
         assertEquals(listOf("wine-9.2-x86_64"), ids(LatestVersions.WINE, bionic.copy(containerVariant = "glibc")))
 
         // dxvk: the installed flag; no DXVK 2.1 floor under VKD3D, a "vkd3d" launch swaps an older DXVK itself

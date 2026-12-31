@@ -85,7 +85,12 @@ fun GamepadButtonBadge(button: GamepadButton, modifier: Modifier = Modifier) {
     } else {
         button
     }
-    Image(painter = painterResource(shown.iconRes), contentDescription = null, modifier = modifier)
+    Image(
+        painter = painterResource(shown.iconRes),
+        contentDescription = null,
+        modifier = modifier,
+        colorFilter = glyphFilter(MaterialTheme.colorScheme.onSurface),
+    )
 }
 
 @Composable

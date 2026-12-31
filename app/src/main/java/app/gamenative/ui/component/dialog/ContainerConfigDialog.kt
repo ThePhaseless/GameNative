@@ -894,7 +894,10 @@ private fun ContainerConfigDialogContent(
         val fexcoreOptions = remember(fexcoreVersionsBase, installedFexcore, manifestFexcore) {
             ManifestComponentHelper.buildVersionOptionList(fexcoreVersionsBase, installedFexcore, manifestFexcore)
         }
-        val gpuFamily = remember { ManifestComponentHelper.gpuFamily(GPUInformation.getRenderer(context)) }
+        val inspectionMode = LocalInspectionMode.current
+        val gpuFamily = remember(inspectionMode) {
+            if (inspectionMode) null else ManifestComponentHelper.gpuFamily(GPUInformation.getRenderer(context))
+        }
         val savedWrapperVersion = KeyValueSet(config.graphicsDriverConfig).get("version", DefaultVersion.WRAPPER)
         val wrapperOptions = remember(baseWrapperVersions, installedWrapperDrivers, manifestDrivers, savedWrapperVersion) {
             val (base, manifest) = ManifestComponentHelper.graphicsDriversForGpu(
@@ -1063,7 +1066,6 @@ private fun ContainerConfigDialogContent(
         // Exposed device extensions selection indices; populated dynamically when UI opens
         val exposedExtIndicesRef = rememberSaveable { mutableStateOf(listOf<Int>()) }
         var exposedExtIndices by exposedExtIndicesRef
-        val inspectionMode = LocalInspectionMode.current
         val gpuExtensions = remember(inspectionMode) {
             if (inspectionMode) {
                 listOf(
