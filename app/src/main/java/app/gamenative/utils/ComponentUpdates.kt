@@ -327,9 +327,12 @@ object ComponentUpdates {
 
     internal fun write(container: Container, updates: List<PendingUpdate>, running: Boolean): List<PendingUpdate> {
         if (running || updates.isEmpty()) return emptyList()
-        for (u in updates) {
-            u.component.write(container, u.to)
-            container.putExtra(APPLIED + u.component.id, u.to)
+        // or the next launch puts the defaults' builds back into a category in default mode
+        ContainerUtils.keepDirectWrites(container) {
+            for (u in updates) {
+                u.component.write(container, u.to)
+                container.putExtra(APPLIED + u.component.id, u.to)
+            }
         }
         container.saveData()
         return updates

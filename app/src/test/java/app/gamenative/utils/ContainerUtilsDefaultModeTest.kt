@@ -393,6 +393,20 @@ class ContainerUtilsDefaultModeTest {
     }
 
     @Test
+    fun componentUpdate_survivesTheNextLaunchSync() {
+        val container = bionicDefaultContainer("STEAM_6")
+        sync(container) // launch 1
+        val newer = "2699-gn-1"
+        val updates = listOf(ComponentUpdates.PendingUpdate(ComponentUpdates.Component.FEXCORE, container.getFEXCoreVersion(), newer))
+
+        assertEquals(updates, ComponentUpdates.write(container, updates, running = false))
+        sync(container) // launch 2
+
+        assertEquals(newer, container.getFEXCoreVersion())
+        assertEquals(ConfigCategory.entries.toSet() - ConfigCategory.EMULATION, categories(ContainerUtils.toContainerData(container)))
+    }
+
+    @Test
     fun keepDirectWrites_leavesAnUntouchedContainerInDefaultMode() {
         val container = defaultContainer()
         ContainerUtils.keepDirectWrites(container) {}
